@@ -890,3 +890,32 @@ class CharterTest(unittest.TestCase):
         content_new = json.dumps({"type": "Feature", "properties": {**props, "updated": "2024-06-15T12:00:00Z"}}).encode()
 
         self.assertEqual(compute_file_hash(content_old), compute_file_hash(content_new))
+
+
+def test_clean_response_properties_casts_sat_orbits_to_int():
+    """The sat extension requires integer orbits; upstream sometimes sends strings (GeoParquet needs one type)"""
+    cleaned = CharterTransformer._clean_response_properties(
+        {"sat:absolute_orbit": "43044", "sat:relative_orbit": 34.0, "title": "x"}
+    )
+    assert cleaned["sat:absolute_orbit"] == 43044
+    assert cleaned["sat:relative_orbit"] == 34
+
+    cleaned = CharterTransformer._clean_response_properties({"sat:absolute_orbit": "n/a", "sat:relative_orbit": 3.5})
+    assert "sat:absolute_orbit" not in cleaned
+    assert "sat:relative_orbit" not in cleaned
+
+
+def test_clean_assets_keeps_s_expressions_a_list():
+    """Terradue `s_expressions` is a list in most assets and a string in some (GeoParquet needs one type)"""
+    assets = CharterTransformer._clean_assets(
+        {
+            "empty": {"href": "https://example.com/a.tif", "s_expressions": ""},
+            "single": {"href": "https://example.com/b.tif", "s_expressions": "band_1"},
+            "many": {"href": "https://example.com/c.tif", "s_expressions": ["band_1", "band_2"]},
+            "none": {"href": "https://example.com/d.tif"},
+        }
+    )
+    assert "s_expressions" not in assets["empty"].extra_fields
+    assert assets["single"].extra_fields["s_expressions"] == ["band_1"]
+    assert assets["many"].extra_fields["s_expressions"] == ["band_1", "band_2"]
+    assert "s_expressions" not in assets["none"].extra_fields

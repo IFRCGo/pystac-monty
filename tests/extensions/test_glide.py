@@ -14,7 +14,7 @@ from pystac_monty.extension import MontyExtension
 from pystac_monty.geocoding import MockGeocoder
 from pystac_monty.hazard_profiles import MontyHazardProfiles
 from pystac_monty.sources.common import DataType, File, GenericDataSource, Memory
-from pystac_monty.sources.glide import GlideDataSource, GlideTransformer
+from pystac_monty.sources.glide import GlideDataSource, GlideTransformer, parse_glide_magnitude
 from pystac_monty.sources.utils import save_json_data_into_tmp_file
 from pystac_monty.validators.glide import GlideSetValidator
 from tests.conftest import get_data_file
@@ -409,3 +409,39 @@ class GlideTest(unittest.TestCase):
         row = self._make_glideset_row(latitude=0.0, longitude=0.0, geocode="XXX")
 
         assert transformer.make_source_event_items(row) is None
+
+    def test_magnitude_is_a_float_or_absent(self):
+        """GeoParquet export needs one type per column: `magnitude` is never a string"""
+        transformer = self._make_transformer()
+
+        item = transformer.make_source_event_items(self._make_glideset_row(magnitude="7.1"))
+        assert item.properties["magnitude"] == 7.1
+        hazard_item = transformer.make_hazard_event_items(item)
+        assert hazard_item.properties["magnitude"] == 7.1
+        assert MontyExtension.ext(hazard_item).hazard_detail.severity_value == 7.1
+
+        for blank in (" ", "", None, "Category 4"):
+            item = transformer.make_source_event_items(self._make_glideset_row(magnitude=blank))
+            assert "magnitude" not in item.properties
+            hazard_item = transformer.make_hazard_event_items(item)
+            assert MontyExtension.ext(hazard_item).hazard_detail.severity_value == -1
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("7.1", 7.1),
+        (" 6 ", 6.0),
+        ("0", 0.0),
+        (5, 5.0),
+        (6.5, 6.5),
+        (" ", None),
+        ("", None),
+        (None, None),
+        ("abc", None),
+        ("nan", None),
+        (True, None),
+    ],
+)
+def test_parse_glide_magnitude(raw, expected):
+    assert parse_glide_magnitude(raw) == expected

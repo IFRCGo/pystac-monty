@@ -1,4 +1,5 @@
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -32,6 +33,23 @@ STAC_HAZARD_ID_PREFIX = "glide-hazard-"
 # A GLIDE number with its country part, e.g. "TC-2026-000199-IND".
 # The country part is "---" when GLIDE has no country for the record.
 GLIDE_NUMBER_PATTERN = re.compile(r"^[A-Z]{2}-\d{4}-\d{6}-([A-Z]{3}|---)$")
+
+
+def parse_glide_magnitude(raw: Any) -> float | None:
+    """GLIDE magnitude (a free-text string such as "7.1", "0" or " ") to a float; None when blank or not a number"""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        value = float(raw)
+    else:
+        text = str(raw).strip()
+        if not text:
+            return None
+        try:
+            value = float(text)
+        except ValueError:
+            return None
+    return value if math.isfinite(value) else None
 
 
 def glide_number(event: str, number: str, geocode: str) -> str:
@@ -378,12 +396,16 @@ class GlideTransformer(MontyDataTransformer[GlideDataSource]):
                 # "title": humaran readable from event, location, year, month, day,
                 "title": f"{data.event} in {data.location} on {data.year}, {data.month}, {data.day}",
                 "description": data.comments,
-                "magnitude": data.magnitude,
                 "source": data.source,
                 "docid": data.docid,
                 "status": data.status,
             },
         )
+
+        # NOTE: Always a float or absent, never a string (GeoParquet needs one type per column)
+        magnitude = parse_glide_magnitude(data.magnitude)
+        if magnitude is not None:
+            item.properties["magnitude"] = magnitude
 
         item.set_collection(self.get_event_collection())
         item.properties["roles"] = ["source", "event"]
@@ -442,13 +464,10 @@ class GlideTransformer(MontyDataTransformer[GlideDataSource]):
 
     def get_hazard_detail(self, item: Item) -> HazardDetail:
         """Get hazard detail"""
-        # FIXME: This is not type safe
-        magnitude_raw = item.properties.get("magnitude")
-        magnitude = float(magnitude_raw) if magnitude_raw.isnumeric() else -1  # -1 to bypass validation
+        magnitude = parse_glide_magnitude(item.properties.get("magnitude"))
 
         return HazardDetail(
-            # NOTE If the alphanumeric value is present in the magnitude, it is converted to 0 for now.
-            # But the actual value of the magnitude can be found in the properties.magnitude
+            # NOTE: GLIDE uses 0 when the magnitude is unknown; -1 bypasses the validation
             severity_value=magnitude if magnitude else -1,
             severity_unit="glide",
             estimate_type=MontyEstimateType.PRIMARY,

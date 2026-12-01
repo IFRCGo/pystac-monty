@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -29,7 +29,7 @@ class GlideSetValidator(BaseModelWithExtra):
     month: int = Field(..., ge=1, le=12)
     geocode: str
     location: Optional[str]
-    magnitude: Optional[str]
+    magnitude: Optional[Union[str, float]]
     time: Optional[str]
     id: Optional[str]
     event: str  # Ensuring event is uppercase letters
