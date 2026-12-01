@@ -726,6 +726,8 @@ def test_items_do_not_copy_the_pdc_category_id():
     items = PDCTransformer(pdc_data_source, MockGeocoder()).make_items()
     assert len(items) == 21
     assert all("category_id" not in item.properties for item in items)
+    # The raw PDC GeoJSON is an asset link, not a free-form object in properties (breaks the GeoParquet export)
+    assert all("geometry_geojson" not in item.properties for item in items)
 
 
 volcano_scenario = {
