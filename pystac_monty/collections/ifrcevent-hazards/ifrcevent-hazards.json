@@ -1,0 +1,97 @@
+{
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+    "https://ifrcgo.org/monty-stac-extension/v1.3.0/schema.json"
+  ],
+  "type": "Collection",
+  "id": "ifrcevent-hazards",
+  "title": "IFRC Source Hazards",
+  "description": "A collection of IFRC source events loaded into Monty",
+  "license": "unknown",
+  "keywords": [
+    "ifrc",
+    "red cross",
+    "red crescent",
+    "hazard",
+    "natural hazard",
+    "disaster risk",
+    "hazard monitoring",
+    "early warning",
+    "hazard assessment",
+    "multi-hazard",
+    "hazard mapping",
+    "disaster preparedness",
+    "humanitarian",
+    "ifrc go",
+    "global"
+  ],
+  "roles": [
+    "source",
+    "hazard"
+  ],
+  "providers": [
+    {
+      "name": "IFRC-Event",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://go.ifrc.org/",
+      "email": "im@ifrc.org"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180,
+          -90,
+          180,
+          90
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2000-01-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "summaries": {
+    "datetime": {
+      "minimum": "2015-06-23T00:00:00Z",
+      "maximum": "2019-07-10T13:44:56Z"
+    },
+    "roles": [
+      "source",
+      "hazard"
+    ],
+    "monty:country_codes": [
+      "CHN",
+      "SPN"
+    ],
+    "monty:hazard_codes": [
+      "EQ",
+      "nat-geo-ear-gro",
+      "GH0101"
+    ]
+  },
+  "assets": {
+    "thumbnail": {
+      "href": "https://go-wiki.ifrc.org/go-ifrc_logo.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "IFRC GO Logo"
+    }
+  },
+  "links": [
+    {
+      "href": "ifrcevent-hazards.json",
+      "rel": "self"
+    }
+  ]
+}
