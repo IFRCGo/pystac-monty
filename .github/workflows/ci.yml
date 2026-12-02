@@ -77,8 +77,9 @@ jobs:
 
   wheel:
     # An editable install reads from the source tree and hides packaging errors.
-    # This job installs only the built wheel, then imports every module and opens
-    # every package data file (scripts/check_wheel.py).
+    # This job installs only the built wheel, once without extras and once with
+    # all extras, then imports every module and opens every package data file
+    # (scripts/check_wheel.py).
     name: wheel
     runs-on: ubuntu-latest
     steps:
@@ -91,10 +92,13 @@ jobs:
           enable-cache: true
       - name: Build the wheel
         run: uv build --wheel -o dist
-      - name: Install the wheel in a clean venv
+      - name: Core install, no extras
         run: |
-          uv venv "$RUNNER_TEMP/wheel-venv"
-          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
-      - name: Import every module and read every data file
-        working-directory: ${{ runner.temp }}
-        run: "$RUNNER_TEMP/wheel-venv/bin/python -I $GITHUB_WORKSPACE/scripts/check_wheel.py"
+          uv venv "$RUNNER_TEMP/core"
+          uv pip install --python "$RUNNER_TEMP/core/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/core/bin/python" -I "$GITHUB_WORKSPACE/scripts/check_wheel.py"
+      - name: Install with all extras
+        run: |
+          uv venv "$RUNNER_TEMP/all"
+          uv pip install --python "$RUNNER_TEMP/all/bin/python" "$(ls dist/*.whl)[all]"
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/all/bin/python" -I "$GITHUB_WORKSPACE/scripts/check_wheel.py" --all

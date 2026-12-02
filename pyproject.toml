@@ -25,22 +25,23 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "python-dateutil>=2.7.0",
     "pystac>=1.11.0",
-    "geojson>=2.5.0",
     "markdownify>=0.14.1",
     "pytz>=2021.1",
     "pandas>=2.2.0",
-    "lxml>=5.3.0",
     "pydantic>=2.10.6",
     "ijson>=3.4.0",
     "pyarrow>=22.0.0",
     "shapely>=2.0.0",
-    "requests>=2.32.3",
-    "fiona>=1.10.0",
-    "geopandas>=1.0.1",
 ]
 dynamic = ["version"]
+
+[project.optional-dependencies]
+# See pystac_monty/_optional.py for what each extra enables.
+http = ["requests>=2.32.3"]
+geocoding = ["fiona>=1.10.0"]
+desinventar = ["geopandas>=1.0.1"]
+all = ["pystac_monty[http,geocoding,desinventar]"]
 
 [project.urls]
 Documentation = "https://ifrcgo.org/monty-stac-extension/"
@@ -141,6 +142,7 @@ dev = [
     "packaging>=24.1",
     "parameterized",
     "pre-commit>=4.0.1",
+    "python-dateutil>=2.7.0",
     "pytest>=8.3.3",
     "pytest-cov>=5.0.0",
     "pytest-mock>=3.14.0",

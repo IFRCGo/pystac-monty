@@ -3,7 +3,13 @@ from typing import Optional, TypedDict
 
 import pydantic
 import pytz
-from geopandas import gpd
+
+from pystac_monty._optional import missing
+
+try:
+    import geopandas as gpd
+except ImportError as error:
+    raise missing("geopandas", "desinventar") from error
 
 STAC_EVENT_ID_PREFIX = "desinventar-event-"
 STAC_HAZARD_ID_PREFIX = "desinventar-hazard-"

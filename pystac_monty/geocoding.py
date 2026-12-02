@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import logging
 import typing
@@ -5,10 +7,19 @@ import zipfile
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Set, Union
 
-import fiona  # type: ignore
-import requests
 from shapely.geometry import Point, mapping, shape  # type: ignore
 from shapely.ops import unary_union  # type: ignore
+
+from pystac_monty._optional import require
+
+try:
+    import fiona  # type: ignore
+except ImportError:  # extra "geocoding"
+    fiona = None
+try:
+    import requests
+except ImportError:  # extra "http"
+    requests = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +53,11 @@ class TheirGeocoder(MontyGeoCoder):
     _base_url: str
 
     def __init__(self, url: str):
+        require(requests, "requests", "http")
         self._base_url = url
 
     def _request(self, url: str, params: dict[str, typing.Any]):
-        response = requests.get(
+        response = require(requests, "requests", "http").get(
             f"{self._base_url}{url}",
             params=params,
             timeout=30,
@@ -86,6 +98,7 @@ class TheirGeocoder(MontyGeoCoder):
 
 class WorldAdministrativeBoundariesGeocoder(MontyGeoCoder):
     def __init__(self, fgb_path: str, simplify_tolerance: float = 0.01) -> None:
+        require(fiona, "fiona", "geocoding")
         self.fgb_path = fgb_path
         self._path = ""
         self._layer = "Layer1"
@@ -295,6 +308,7 @@ class GAULGeocoder(MontyGeoCoder):
             simplify_tolerance: Tolerance for polygon simplification using Douglas-Peucker algorithm.
                               Higher values result in more simplification. Default is 0.01 degrees.
         """
+        require(fiona, "fiona", "geocoding")
         self.gpkg_path = gpkg_path
         self._path = ""  # Initialize as empty string instead of None
         self._layer = "level2"

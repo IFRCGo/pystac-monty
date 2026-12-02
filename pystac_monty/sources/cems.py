@@ -16,13 +16,18 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Generator, Iterable, Sequence
 
-import requests  # type: ignore[import-untyped]
 from pystac import Asset, Collection, Item, Link
 from pystac.provider import Provider, ProviderRole
 from pystac.utils import datetime_to_str
 from shapely import wkt  # type: ignore[import-untyped]
 from shapely.geometry import mapping  # type: ignore[import-untyped]
 
+try:
+    import requests  # type: ignore[import-untyped]
+except ImportError:  # extra "http"
+    requests = None  # type: ignore[assignment]
+
+from pystac_monty._optional import require
 from pystac_monty.exporter import (
     MONTY_SOURCE_DATETIME_PROPERTY,
     MONTY_STAC_EXAMPLES_BASE_URL,
@@ -617,8 +622,10 @@ def resolve_gdacs_current_episode(gdacs_id: str | None, *, timeout: int = 30) ->
         return None
     event_type, event_id = parsed
     url = f"{GDACS_API_BASE}/geteventdata"
+    # Outside the try: without requests, the lookup must fail, not fall back to episode 1.
+    http = require(requests, "requests", "http")
     try:
-        response = requests.get(url, params={"eventtype": event_type, "eventid": event_id}, timeout=timeout)
+        response = http.get(url, params={"eventtype": event_type, "eventid": event_id}, timeout=timeout)
         response.raise_for_status()
         payload = response.json()
     except Exception:
