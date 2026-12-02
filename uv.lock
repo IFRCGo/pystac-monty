@@ -2435,7 +2435,9 @@ wheels = [
 name = "pystac-monty"
 source = { editable = "." }
 dependencies = [
+    { name = "fiona" },
     { name = "geojson" },
+    { name = "geopandas" },
     { name = "ijson" },
     { name = "lxml" },
     { name = "markdownify" },
@@ -2445,6 +2447,7 @@ dependencies = [
     { name = "pystac" },
     { name = "python-dateutil" },
     { name = "pytz" },
+    { name = "requests" },
     { name = "shapely" },
 ]
 
@@ -2453,8 +2456,6 @@ dev = [
     { name = "codespell" },
     { name = "coverage" },
     { name = "doc8" },
-    { name = "fiona" },
-    { name = "geopandas" },
     { name = "geopy" },
     { name = "html5lib" },
     { name = "jinja2" },
@@ -2470,7 +2471,6 @@ dev = [
     { name = "pytest-mock" },
     { name = "pytest-recording" },
     { name = "pyyaml" },
-    { name = "requests" },
     { name = "ruff" },
     { name = "shapely" },
     { name = "types-html5lib" },
@@ -2484,7 +2484,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fiona", specifier = ">=1.10.0" },
     { name = "geojson", specifier = ">=2.5.0" },
+    { name = "geopandas", specifier = ">=1.0.1" },
     { name = "ijson", specifier = ">=3.4.0" },
     { name = "lxml", specifier = ">=5.3.0" },
     { name = "markdownify", specifier = ">=0.14.1" },
@@ -2494,6 +2496,7 @@ requires-dist = [
     { name = "pystac", specifier = ">=1.11.0" },
     { name = "python-dateutil", specifier = ">=2.7.0" },
     { name = "pytz", specifier = ">=2021.1" },
+    { name = "requests", specifier = ">=2.32.3" },
     { name = "shapely", specifier = ">=2.0.0" },
 ]
 
@@ -2502,8 +2505,6 @@ dev = [
     { name = "codespell", specifier = "<2.3" },
     { name = "coverage", specifier = ">=7.6.2" },
     { name = "doc8", specifier = ">=1.1.2" },
-    { name = "fiona", specifier = ">=1.10.0" },
-    { name = "geopandas", specifier = ">=1.0.1" },
     { name = "geopy", specifier = ">=2.4.0" },
     { name = "html5lib", specifier = ">=1.1" },
     { name = "jinja2", specifier = ">=3.1.4" },
@@ -2519,7 +2520,6 @@ dev = [
     { name = "pytest-mock", specifier = ">=3.14.0" },
     { name = "pytest-recording", specifier = ">=0.13.2" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "requests", specifier = ">=2.32.3" },
     { name = "ruff", specifier = ">=0.6.9" },
     { name = "shapely", specifier = ">=2.0.0" },
     { name = "types-html5lib", specifier = ">=1.1.11.20240806" },

@@ -74,3 +74,27 @@ jobs:
         run: uv sync --all-extras
       - name: Check that the transformers still produce the monty-stac-extension examples
         run: uv run pytest tests/test_extension_examples.py -v
+
+  wheel:
+    # An editable install reads from the source tree and hides packaging errors.
+    # This job installs only the built wheel, then imports every module and opens
+    # every package data file (scripts/check_wheel.py).
+    name: wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Build the wheel
+        run: uv build --wheel -o dist
+      - name: Install the wheel in a clean venv
+        run: |
+          uv venv "$RUNNER_TEMP/wheel-venv"
+          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
+      - name: Import every module and read every data file
+        working-directory: ${{ runner.temp }}
+        run: "$RUNNER_TEMP/wheel-venv/bin/python -I $GITHUB_WORKSPACE/scripts/check_wheel.py"
