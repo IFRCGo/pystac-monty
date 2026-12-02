@@ -36,6 +36,9 @@ dependencies = [
     "ijson>=3.4.0",
     "pyarrow>=22.0.0",
     "shapely>=2.0.0",
+    "requests>=2.32.3",
+    "fiona>=1.10.0",
+    "geopandas>=1.0.1",
 ]
 dynamic = ["version"]
 
@@ -118,7 +121,7 @@ include = ["pystac_monty*"]
 exclude = ["tests*"]
 
 [tool.setuptools.package-data]
-pystac_monty = ["HazardProfiles.csv", "collections/*/*.json"]
+pystac_monty = ["HazardProfiles.csv", "geo_blocks-0.2.parquet", "collections/*/*.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pystac_monty.extension.__version__" }
@@ -128,8 +131,6 @@ dev = [
     "codespell<2.3",
     "coverage>=7.6.2",
     "doc8>=1.1.2",
-    "fiona>=1.10.0",
-    "geopandas>=1.0.1",
     "geopy>=2.4.0",
     "html5lib>=1.1",
     "jinja2>=3.1.4",
@@ -145,7 +146,6 @@ dev = [
     "pytest-mock>=3.14.0",
     "pytest-recording>=0.13.2",
     "pyyaml>=6.0",
-    "requests>=2.32.3",
     "ruff>=0.6.9",
     "shapely>=2.0.0",
     "types-html5lib>=1.1.11.20240806",
