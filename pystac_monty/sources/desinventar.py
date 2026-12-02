@@ -7,8 +7,18 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from zipfile import ZipFile
 
-import requests
-from geopandas import gpd
+try:
+    import requests
+except ImportError:  # extra "http"
+    requests = None  # type: ignore[assignment]
+
+from pystac_monty._optional import missing, require
+
+try:
+    import geopandas as gpd
+except ImportError as error:
+    raise missing("geopandas", "desinventar") from error
+
 from pystac import Link
 from pystac.item import Item
 
@@ -749,7 +759,7 @@ class DesinventarDataSource(MontyDataSourceV3):
 
     @classmethod
     def from_url(cls, zip_file_url: str, country_code: str, iso3: str, timeout: int = 600):
-        response = requests.get(zip_file_url, timeout=timeout)
+        response = require(requests, "requests", "http").get(zip_file_url, timeout=timeout)
         tmp_zip_file = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
         tmp_zip_file.write(response.content)
 
