@@ -26,14 +26,14 @@ _STAC_API_ITEM_ID_FORBIDDEN = re.compile(r"[\s:/?#\[\]@!$&\'()*+,;=]")
 PROCESSING_SCHEMA_BASE = "https://stac-extensions.github.io/processing/"
 PROCESSING_SCHEMA_URI = f"{PROCESSING_SCHEMA_BASE}v1.2.0/schema.json"
 
-# When the monty-stac-extension submodule is checked out alongside this package (as in this repo's
-# own checkout), read collection JSON from it directly instead of over the network -- avoids a
-# per-item network round trip to GitHub, which some networks block/blackhole outright.
-_LOCAL_MONTY_STAC_EXTENSION_EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "monty-stac-extension" / "examples"
+# The collection JSON of monty-stac-extension, copied into the package at the pinned commit by
+# scripts/sync_collections.py. The transformers read it from here, so an installed wheel uses the
+# pinned collections and needs no network access (some networks block GitHub).
+_PACKAGED_COLLECTIONS_DIR = Path(__file__).resolve().parents[1] / "collections"
 
 # Canonical, publicly-resolvable location of the same collection JSON -- used for the collection's
 # self href (and therefore the item's "collection" link) so STAC clients always see a real GitHub URL,
-# even when the JSON itself was read from the local submodule checkout above.
+# even when the JSON itself was read from the packaged copy above.
 _GITHUB_MONTY_STAC_EXTENSION_EXAMPLES_URL = "https://github.com/IFRCGo/monty-stac-extension/raw/refs/heads/main/examples"
 
 PROCESSING_SOFTWARE_NAME = "pystac-monty"
@@ -275,11 +275,9 @@ class MontyDataTransformer(typing.Generic[DataSource]):
     _hazard_collection_cache: Collection | None = None
     _impact_collection_cache: Collection | None = None
 
-    base_collection_url = (
-        str(_LOCAL_MONTY_STAC_EXTENSION_EXAMPLES_DIR)
-        if _LOCAL_MONTY_STAC_EXTENSION_EXAMPLES_DIR.is_dir()
-        else _GITHUB_MONTY_STAC_EXTENSION_EXAMPLES_URL
-    )
+    # Where the collection JSON is read from: a directory or an http(s) URL, with the layout
+    # `<base>/<collection id>/<collection id>.json`. The default is the copy in the package.
+    base_collection_url = str(_PACKAGED_COLLECTIONS_DIR)
     # Always the GitHub URL, regardless of where the JSON is actually read from -- this is what
     # ends up as the collection's self href and thus the item's "collection" link.
     github_collection_url = _GITHUB_MONTY_STAC_EXTENSION_EXAMPLES_URL

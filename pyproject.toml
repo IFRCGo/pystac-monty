@@ -118,7 +118,7 @@ include = ["pystac_monty*"]
 exclude = ["tests*"]
 
 [tool.setuptools.package-data]
-pystac_monty = ["HazardProfiles.csv"]
+pystac_monty = ["HazardProfiles.csv", "collections/*/*.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pystac_monty.extension.__version__" }

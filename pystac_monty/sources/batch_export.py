@@ -93,9 +93,12 @@ def load_gdacs_data_source_from_bundle(bundle_path: Path) -> Any:
 
 
 def use_local_collection_examples() -> None:
-    examples = Path(__file__).resolve().parents[2] / "monty-stac-extension" / "examples"
-    if examples.is_dir():
-        MontyDataTransformer.base_collection_url = str(examples)
+    """Do nothing. The transformers read the collections from the package by default.
+
+    Kept because callers (the CEMS and Charter exporters, and the example checker of
+    monty-stac-extension) still call or replace it. A caller that wants another
+    collection directory sets ``MontyDataTransformer.base_collection_url``.
+    """
 
 
 def default_batch_geocoder() -> MontyGeoCoder:
