@@ -857,6 +857,35 @@ def test_hazard_severity_is_the_rank_of_the_pdc_alert_level(severity_id, expecte
     assert detail["severity_label"] == severity_id
 
 
+@pytest.mark.parametrize("category", ["EXERCISE", "RESPONSE", "OTHER", "exercise"])
+def test_a_hazard_that_is_not_an_event_gives_no_item(category):
+    """PDC: only `category_ID` EVENT is a real hazard. No fixture has another category, so the test changes one."""
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {**transformer._get_hazard_data(), "category_ID": category}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items == []
+    summary = transformer.transform_summary
+    assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)
+
+
+def test_the_category_check_is_not_part_of_the_observed_only_rule():
+    """With `observed_only` off (the autouse fixture), an exercise still gives no item"""
+    transformer = _transformer(scenario[1])
+    hazard_data = {**transformer._get_hazard_data(), "category_ID": "EXERCISE"}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        assert transformer.make_items() == []
+    assert transformer.transform_summary.skipped_rows == 1
+
+
+def test_the_fixtures_are_events():
+    for one in (scenario[1], volcano_scenario):
+        assert _transformer(one)._get_hazard_data()["category_ID"] == "EVENT"
+
+
 def test_the_rule_can_be_turned_off():
     """With `observed_only` off (the autouse fixture), a warning gives its items as before"""
     transformer = _transformer(scenario[1])
