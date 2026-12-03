@@ -838,6 +838,25 @@ def test_observed_only_skips_and_counts_an_unknown_description(monkeypatch):
     assert transformer.transform_summary.skipped_rows == 1
 
 
+@pytest.mark.parametrize(
+    "severity_id, expected",
+    [("INFORMATION", 1), ("ADVISORY", 2), ("WATCH", 3), ("WARNING", 4), ("warning", 4), ("EXTREME", 0)],
+)
+def test_hazard_severity_is_the_rank_of_the_pdc_alert_level(severity_id, expected):
+    """PDC has no number for the severity, only four ordered alert levels"""
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {**transformer._get_hazard_data(), "severity_ID": severity_id}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    hazard_item = next(item for item in items if MontyExtension.ext(item).is_source_hazard())
+    detail = hazard_item.properties["monty:hazard_detail"]
+    assert detail["severity_value"] == expected
+    assert detail["severity_unit"] == "PDC alert level (rank 1 to 4)"
+    assert detail["severity_label"] == severity_id
+
+
 def test_the_rule_can_be_turned_off():
     """With `observed_only` off (the autouse fixture), a warning gives its items as before"""
     transformer = _transformer(scenario[1])
