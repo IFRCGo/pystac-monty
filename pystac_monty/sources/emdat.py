@@ -192,6 +192,8 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
                 self.transform_summary.increment_rows()
                 try:
                     data = EmdatDataValidator(**row_dict)
+                    if self._skip_unmapped_row(data):
+                        continue
                     if event_item := self.make_source_event_item(data):
                         hazard_item = self.make_hazard_event_item(event_item, data)
                         impact_items = self.make_impact_items(data, event_item)
@@ -218,6 +220,8 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
             row_dict = row.to_dict()
             try:
                 data = EmdatDataValidator(**row_dict)
+                if self._skip_unmapped_row(data):
+                    continue
                 if event_item := self.make_source_event_item(data):
                     hazard_item = self.make_hazard_event_item(event_item, data)
                     impact_items = self.make_impact_items(data, event_item)
@@ -234,6 +238,21 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
                 self.transform_summary.increment_failed_rows()
                 logger.warning("Failed to process emdat", exc_info=True)
         self.transform_summary.mark_as_complete()
+
+    def _skip_unmapped_row(self, row: EmdatDataValidator) -> bool:
+        """Skip a row whose classification key has no hazard code.
+
+        The row is counted as skipped, not as failed, and logged so that it can go to manual review.
+        """
+        if self.map_emdat_to_hazard_codes(row.classif_key):
+            return False
+        logger.warning(
+            "EM-DAT record %s has no hazard code for classification key '%s'. No item is made (manual review).",
+            row.disno,
+            row.classif_key,
+        )
+        self.transform_summary.increment_skipped_rows()
+        return True
 
     def make_source_event_item(self, row: EmdatDataValidator) -> Item | None:
         """Create a single event item from a DataFrame row"""
@@ -593,7 +612,5 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
             "tec-ind-col-col": ["tec-ind-col-col"],
         }
 
-        if classification_key not in mapping:
-            logger.warning(f"EMDAT disaster type '{classification_key}' not found in UNDRR-ISC 2025 mapping.")
-
+        # A key that is not in the mapping gives no code: the transformer skips its row.
         return mapping.get(classification_key, [])

@@ -674,3 +674,35 @@ def test_impact_items_have_a_readable_title_and_the_impact_keywords() -> None:
 
     hazard = next(item for item in items if MontyExtension.ext(item).is_source_hazard())
     assert hazard.properties["keywords"] == event.properties["keywords"]
+
+
+def _transform_rows(rows: list[dict], as_file: bool) -> tuple[list, EMDATTransformer]:
+    """Transform *rows* from memory or from a JSON file, and give the items and the transformer."""
+    data = {"data": {"public_emdat": {"data": rows}}}
+    if as_file:
+        tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+        json.dump(data, tmp)
+        tmp.close()
+        input_data: Union[File, Memory] = File(path=tmp.name, data_type=DataType.FILE)
+    else:
+        input_data = Memory(content=data, data_type=DataType.MEMORY)
+    data_source = EMDATDataSource(data=GenericDataSource(source_url="https://public.emdat.be/", input_data=input_data))
+    transformer = EMDATTransformer(data_source, MockGeocoder())
+    return list(transformer.get_stac_items()), transformer
+
+
+@pytest.mark.parametrize("as_file", [False, True])
+def test_row_with_unmapped_key_is_skipped_not_failed(as_file: bool) -> None:
+    """A classification key with no hazard code gives no item and counts as skipped (issue #309)."""
+    mapped = json_mock_data["data"]["public_emdat"]["data"][0]
+    unmapped = {**mapped, "disno": "2025-9999-USA", "classif_key": "nat-bio-epi-vir"}
+
+    items, transformer = _transform_rows([mapped, unmapped], as_file=as_file)
+
+    summary = transformer.transform_summary
+    assert summary.total_rows == 2
+    assert summary.skipped_rows == 1
+    assert summary.failed_rows == 0
+    assert summary.success_rows == 1
+    assert items
+    assert not any("2025-9999-USA" in item.id for item in items)
