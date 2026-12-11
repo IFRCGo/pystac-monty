@@ -20,6 +20,7 @@ from pystac_monty.sources.pdc import (
     PDCDataSource,
     PDCTransformer,
     classify_pdc_hazard,
+    classify_pdc_temperature,
 )
 from tests.conftest import get_data_file
 from tests.extensions.test_monty import CustomValidator
@@ -190,7 +191,6 @@ class PDCTest(unittest.TestCase):
             "BIOMEDICAL",
             "DROUGHT",
             "EARTHQUAKE",
-            "EXTREMETEMPERATURE",
             "FLOOD",
             "HIGHWIND",
             "LANDSLIDE",
@@ -844,3 +844,77 @@ def test_the_rule_can_be_turned_off():
     assert len(transformer.make_items()) == 21
     assert transformer.observation_status == PDC_WARNING
     assert transformer.transform_summary.skipped_rows == 0
+
+
+@pytest.mark.parametrize(
+    "hazard_name, description, expected",
+    [
+        ("Extreme Temperature - Excessive Heat Warning", "", "heat"),
+        ("Heatwave in X", None, "heat"),
+        ("Extreme Temperature", "Hot weather is expected.", "heat"),
+        ("Extreme Cold Warning", "", "cold"),
+        ("Extreme Temperature", "A Freeze Warning was issued.", "cold"),
+        ("Extreme Temperature", "Freezing temperatures.", "cold"),
+        ("Wind Chill Advisory", "", "cold"),
+        ("Extreme Temperature", "Dangerous windchill values.", "cold"),
+        ("Winter weather", "", "cold"),
+        ("Cold wave", "Heat is not expected.", None),  # both
+        ("Extreme Temperature", "Please monitor.", None),  # neither
+        ("Extreme Temperature", "Hotel guests should stay inside.", None),  # 'hotel' is not 'hot'
+    ],
+)
+def test_classify_pdc_temperature(hazard_name, description, expected):
+    assert classify_pdc_temperature(hazard_name, description) == expected
+
+
+@pytest.mark.parametrize(
+    "hazard_name, expected_codes",
+    [
+        ("Excessive Heat Warning", ["MH0501", "nat-met-ext-hea", "HT"]),
+        ("Extreme Cold Warning", ["MH0502", "nat-met-ext-col", "CW"]),
+        ("Extreme Temperature", None),
+    ],
+)
+def test_extreme_temperature_codes_from_the_words(hazard_name, expected_codes):
+    transformer = _transformer(volcano_scenario)
+    codes = transformer._map_pdc_to_hazard_codes("EXTREMETEMPERATURE", hazard_name=hazard_name, description="")
+    assert codes == expected_codes
+
+
+@pytest.mark.parametrize(
+    "hazard_name, expected_code",
+    [("Excessive Heat Warning", "MH0501"), ("Extreme Cold Warning", "MH0502")],
+)
+def test_extreme_temperature_makes_items_of_heat_or_cold(hazard_name, expected_code):
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {
+        **transformer._get_hazard_data(),
+        "type_ID": "EXTREMETEMPERATURE",
+        "hazard_Name": hazard_name,
+        "description": "Please monitor.",
+    }
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    hazard_item = next(item for item in items if item.properties["roles"][1] == "hazard")
+    assert MontyExtension.ext(hazard_item).hazard_codes == [expected_code]
+    assert transformer.transform_summary.success_rows == 1
+
+
+@pytest.mark.parametrize("hazard_name", ["Extreme Temperature", "Heat after the cold"])
+def test_extreme_temperature_not_heat_or_cold_is_skipped(hazard_name):
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {
+        **transformer._get_hazard_data(),
+        "type_ID": "EXTREMETEMPERATURE",
+        "hazard_Name": hazard_name,
+        "description": "Please monitor.",
+    }
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items == []
+    summary = transformer.transform_summary
+    assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)

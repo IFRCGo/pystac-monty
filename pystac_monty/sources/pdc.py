@@ -135,6 +135,35 @@ def classify_pdc_hazard(
     return status, rule
 
 
+# Heat or cold (EXTREMETEMPERATURE)
+# Handle based on the regex pattern and if both or neither are found; skip the item creation
+PDC_EXTREME_TEMPERATURE = "EXTREMETEMPERATURE"
+PDC_HEAT = "heat"
+PDC_COLD = "cold"
+
+PDC_COLD_PATTERN = re.compile(r"\b(cold|freeze|freezing|(wind ?)?chill|winter)", re.IGNORECASE)
+PDC_HEAT_PATTERN = re.compile(r"\b(heat|hot\b)", re.IGNORECASE)
+
+PDC_EXTREME_TEMPERATURE_CODES = {
+    PDC_HEAT: ["MH0501", "nat-met-ext-hea", "HT"],
+    PDC_COLD: ["MH0502", "nat-met-ext-col", "CW"],
+}
+
+
+def classify_pdc_temperature(hazard_name: Optional[str], description: Optional[str]) -> Optional[str]:
+    """Tell if a PDC EXTREMETEMPERATURE record is about heat or cold.
+
+    Returns `heat` or `cold`, or None when the words of *hazard_name* and *description*
+    are of both kinds or of neither kind.
+    """
+    text = f"{hazard_name or ''}\n{description or ''}"
+    is_cold = bool(PDC_COLD_PATTERN.search(text))
+    is_heat = bool(PDC_HEAT_PATTERN.search(text))
+    if is_cold == is_heat:
+        return None
+    return PDC_COLD if is_cold else PDC_HEAT
+
+
 IMPACT_TYPE_LABELS = MontyImpactTypeLabel()
 IMPACT_CATEGORY_LABELS = MontyImpactExposureCatgoryLabel()
 
@@ -308,6 +337,17 @@ class PDCTransformer(MontyDataTransformer):
                     self.transform_summary.increment_skipped_rows()
                     self.transform_summary.mark_as_complete()
                     return
+                if pdc_hazard_data.type_ID == PDC_EXTREME_TEMPERATURE and not classify_pdc_temperature(
+                    pdc_hazard_data.hazard_Name, pdc_hazard_data.description
+                ):
+                    logger.warning(
+                        "PDC hazard %s (%s) has words of both heat and cold, or of neither. No item is made.",
+                        pdc_hazard_data.hazard_ID,
+                        PDC_EXTREME_TEMPERATURE,
+                    )
+                    self.transform_summary.increment_skipped_rows()
+                    self.transform_summary.mark_as_complete()
+                    return
                 exposure_details = self._get_valid_exposure_details()
 
                 # NOTE: Event and hazard items are created once for all the exposure details (snapshots)
@@ -425,7 +465,11 @@ class PDCTransformer(MontyDataTransformer):
         # Source order, without duplicates: monty:corr_id uses country_codes[0].
         monty.country_codes = unique_in_order(all_iso3)
 
-        hazard_codes = self._map_pdc_to_hazard_codes(hazard=pdc_hazard_data.type_ID)
+        hazard_codes = self._map_pdc_to_hazard_codes(
+            hazard=pdc_hazard_data.type_ID,
+            hazard_name=pdc_hazard_data.hazard_Name,
+            description=pdc_hazard_data.description,
+        )
         if not hazard_codes:
             # NOTE: The caller counts the hazard as a failed row.
             return None
@@ -448,18 +492,29 @@ class PDCTransformer(MontyDataTransformer):
             item.add_asset("report", Asset(href=pdc_hazard_data.snc_url, media_type="html", title="Report"))
         return item
 
-    def _map_pdc_to_hazard_codes(self, hazard: str) -> List[str] | None:
+    def _map_pdc_to_hazard_codes(
+        self,
+        hazard: str,
+        hazard_name: Optional[str] = None,
+        description: Optional[str] = None,
+    ) -> List[str] | None:
         """
         Map PDC hazard types to standard classification codes.
         Returns codes in order: [UNDRR-ISC 2025, EM-DAT, GLIDE]
 
         A type in PDC_TYPES_WITHOUT_UNDRR_2025_CODE gives None, and no item is made for it.
 
+        EXTREMETEMPERATURE is heat or cold: `classify_pdc_temperature` reads *hazard_name* and
+        *description* to choose MH0501 (heatwave) or MH0502 (cold wave). It gives None when
+        the words do not tell.
+
         The UNDRR-ISC 2025 code is the reference classification for the Monty extension.
         All three codes are included for maximum interoperability.
 
         Args:
             hazard: PDC hazard type (e.g., 'EARTHQUAKE', 'FLOOD')
+            hazard_name: PDC hazard name (`hazard_Name`), used for EXTREMETEMPERATURE only
+            description: PDC hazard description, used for EXTREMETEMPERATURE only
 
         Returns:
             List of classification codes or None if not found
@@ -470,7 +525,6 @@ class PDCTransformer(MontyDataTransformer):
             "BIOMEDICAL": ["BI0101", "nat-bio-epi-dis", "EP"],
             "DROUGHT": ["MH0401", "nat-cli-dro-dro", "DR"],
             "EARTHQUAKE": ["GH0101", "nat-geo-ear-gro", "EQ"],
-            "EXTREMETEMPERATURE": ["MH0501", "nat-met-ext-hea", "HT"],  # Default to heat, may need logic for cold
             "FLOOD": ["MH0600", "nat-hyd-flo-flo", "FL"],
             "LANDSLIDE": ["GH0300", "nat-geo-mmd-lan", "LS"],
             "SEVEREWEATHER": ["MH0103", "nat-met-sto-sto", "ST"],
@@ -495,6 +549,13 @@ class PDCTransformer(MontyDataTransformer):
 
         # Combine all mappings
         hazard_mapping = {**natural_hazards, **tech_social_hazards}
+
+        if hazard == PDC_EXTREME_TEMPERATURE:
+            temperature = classify_pdc_temperature(hazard_name, description)
+            if temperature is None:
+                logger.warning(f"PDC hazard type '{hazard}' is not clearly heat or cold. No item is made.")
+                return None
+            return PDC_EXTREME_TEMPERATURE_CODES[temperature]
 
         if hazard in PDC_TYPES_WITHOUT_UNDRR_2025_CODE:
             logger.warning(f"PDC hazard type '{hazard}' has no UNDRR-ISC 2025 code. No item is made.")
