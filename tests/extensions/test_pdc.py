@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from datetime import datetime, timezone
 from os import makedirs
@@ -897,3 +898,21 @@ def test_the_rule_can_be_turned_off():
     assert len(transformer.make_items()) == 21
     assert transformer.observation_status == PDC_WARNING
     assert transformer.transform_summary.skipped_rows == 0
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset is not available on this platform")
+@pytest.mark.parametrize("tz", ["UTC", "Europe/Paris", "Pacific/Honolulu"])
+def test_the_dates_do_not_depend_on_the_time_zone_of_the_machine(monkeypatch, tz):
+    """`start_Date` and `end_Date` are epoch milliseconds. The items must have the same UTC times on each machine."""
+    monkeypatch.setenv("TZ", tz)
+    time.tzset()
+    try:
+        items = _transformer(volcano_scenario).make_items()
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+    event_item = items[0]
+    assert event_item.datetime == datetime(2025, 6, 27, 13, 32, 0, tzinfo=timezone.utc)
+    assert event_item.properties["start_datetime"] == "2025-06-27T13:32:00+00:00"
+    assert event_item.properties["end_datetime"] == "2025-07-18T12:40:55.468000+00:00"
