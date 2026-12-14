@@ -35,7 +35,7 @@ STAC_HAZARD_ID_PREFIX = "glide-hazard-"
 GLIDE_NUMBER_PATTERN = re.compile(r"^[A-Z]{2}-\d{4}-\d{6}-([A-Z]{3}|---)$")
 
 
-def parse_glide_magnitude(raw: Any) -> float | None:
+def parse_glide_magnitude(raw: str | float | None) -> float | None:
     """GLIDE magnitude (a free-text string such as "7.1", "0" or " ") to a float; None when blank or not a number"""
     if raw is None or isinstance(raw, bool):
         return None
