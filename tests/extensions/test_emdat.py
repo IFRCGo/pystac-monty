@@ -514,6 +514,24 @@ class TestEmdatHazardCodeMappingDrift(unittest.TestCase):
         """'nat-bio-epi-dis' (general infectious disease) must use GLIDE 'EP'."""
         assert self.transformer.map_emdat_to_hazard_codes("nat-bio-epi-dis") == ["BI0101", "nat-bio-epi-dis", "EP"]
 
+    def test_crosswalk_default_rows_of_the_taxonomy(self) -> None:
+        """The keys that monty-stac-extension#252 changed take the default row of taxonomy.md."""
+        expected = {
+            "nat-met-ext-sev": ["MH0502", "nat-met-ext-sev", "OT"],  # Cold Wave, not Dzud (MH0503)
+            "nat-bio-inf-loc": ["BI0402", "nat-bio-inf-loc", "IN"],  # Locust, not Insect Pest Infestations (BI0401)
+            "tec-ind-oil-oil": ["TL0301", "tec-ind-oil-oil", "AC"],  # Leaks and Spills, not Benzene (CH0203)
+        }
+        for classification_key, codes in expected.items():
+            assert self.transformer.map_emdat_to_hazard_codes(classification_key) == codes
+        assert_hazard_code_dict_valid(expected, label="EMDAT_HAZARD_CODES")
+
+    def test_crosswalk_default_rows_come_first_in_the_profiles(self) -> None:
+        """A lookup by EM-DAT key takes the first row of HazardProfiles.csv, so that row is the default row."""
+        profiles = MontyHazardProfiles().get_profiles()
+        for classification_key, undrr_code in {"nat-met-ext-sev": "MH0502", "nat-bio-inf-loc": "BI0402"}.items():
+            first_row = profiles[profiles["emdat_key"] == classification_key].iloc[0]
+            assert first_row["undrr_2025_key"] == undrr_code
+
     def test_passthrough_entries_resolve_full_triplets(self) -> None:
         expected = {
             "nat-cli-wil-for": ["EN0205", "nat-cli-wil-for", "WF"],
