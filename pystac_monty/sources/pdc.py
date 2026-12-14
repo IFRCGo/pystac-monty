@@ -499,7 +499,9 @@ class PDCTransformer(MontyDataTransformer):
             "EXTREMETEMPERATURE": ["MH0501", "nat-met-ext-hea", "HT"],  # Default to heat, may need logic for cold
             "FLOOD": ["MH0600", "nat-hyd-flo-flo", "FL"],
             "LANDSLIDE": ["GH0300", "nat-geo-mmd-lan", "LS"],
-            "SEVEREWEATHER": ["MH0103", "nat-met-sto-sto", "ST"],
+            # NOTE: PDC uses this type as a catch-all (rain, fog, freezing rain, general warnings).
+            # The codes are the crosswalk row for severe weather; MH0103 is the nearest code.
+            "SEVEREWEATHER": ["MH0103", "nat-met-sto-sev", "ST"],
             "STORM": ["MH0103", "nat-met-sto-sto", "ST"],
             "TORNADO": ["MH0305", "nat-met-sto-tor", "TO"],
             "CYCLONE": ["MH0306", "nat-met-sto-tro", "TC"],
