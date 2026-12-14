@@ -476,11 +476,13 @@ class USGSTransformer(MontyDataTransformer[USGSDataSource]):
 
         event_datetime = datetime.fromtimestamp(item_data.properties.time / 1_000, pytz.UTC)
 
-        # TODO Verify the logic for depth
+        # Depth (km): the ShakeMap depth, else the hypocentre depth (third coordinate of the event)
+        # NOTE: Always a float or absent, never a placeholder string (GeoParquet needs one type per column)
+        eq_depth: float | None = None
         if item_data.properties.products.shakemap:
-            eq_depth = item_data.properties.products.shakemap[0].properties.depth
-        else:
-            eq_depth = "-"
+            eq_depth = float(item_data.properties.products.shakemap[0].properties.depth)
+        elif len(item_data.geometry.coordinates) > 2 and item_data.geometry.coordinates[2] is not None:
+            eq_depth = float(item_data.geometry.coordinates[2])
 
         item = Item(
             id=f"{STAC_EVENT_ID_PREFIX}{item_data.id}",
@@ -495,9 +497,10 @@ class USGSTransformer(MontyDataTransformer[USGSDataSource]):
                 "eq:status": item_data.properties.status,
                 "eq:tsunami": bool(item_data.properties.tsunami),
                 "eq:felt": item_data.properties.felt,
-                "eq:depth": eq_depth,
             },
         )
+        if eq_depth is not None:
+            item.properties["eq:depth"] = eq_depth
 
         # Add Monty extension
         MontyExtension.add_to(item)
