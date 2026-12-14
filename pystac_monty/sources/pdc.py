@@ -412,10 +412,11 @@ class PDCTransformer(MontyDataTransformer):
         startdate = int(pdc_hazard_data.start_Date)
         enddate = int(pdc_hazard_data.end_Date)
 
+        # NOTE: `fromtimestamp` without `tz` reads the epoch value in the local time zone of the machine.
         if startdate:
-            startdate = pytz.utc.localize(datetime.fromtimestamp(startdate / 1_000))
+            startdate = datetime.fromtimestamp(startdate / 1_000, tz=pytz.utc)
         if enddate:
-            enddate = pytz.utc.localize(datetime.fromtimestamp(enddate / 1_000))
+            enddate = datetime.fromtimestamp(enddate / 1_000, tz=pytz.utc)
 
         # NOTE: Exposure timestamp is intentionally not part of the event (and hazard) id,
         # so the same PDC hazard maps to the same item regardless of exposure availability.
