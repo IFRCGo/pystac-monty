@@ -66,6 +66,12 @@ PDC_IMPACT_FIELD_LABELS = {
     ("capital", "hospital"): "Hospital capital",
 }
 
+# --- Real events only ----------------------------------------------------------------------
+# `category_ID` is one of EVENT, EXERCISE, RESPONSE and OTHER. PDC confirmed (2 December 2026,
+# IFRCGo/monty-stac-extension#257) that only EVENT is a real hazard. A record of another
+# category gives no item, and it is counted as skipped.
+PDC_EVENT_CATEGORY = "EVENT"
+
 # --- Alert level ---------------------------------------------------------------------------
 # PDC has no number for the severity of a hazard. `severity_ID` is an ordered list of four alert
 # levels (PDC, 2 December 2026, IFRCGo/monty-stac-extension#257). The hazard item gives the rank
@@ -302,6 +308,16 @@ class PDCTransformer(MontyDataTransformer):
             self.transform_summary.increment_rows()
             try:
                 pdc_hazard_data = HazardEventValidator(**hazard_item)
+                if pdc_hazard_data.category_ID.strip().upper() != PDC_EVENT_CATEGORY:
+                    logger.info(
+                        "PDC hazard %s has the category %s, not %s. No item is made.",
+                        pdc_hazard_data.hazard_ID,
+                        pdc_hazard_data.category_ID,
+                        PDC_EVENT_CATEGORY,
+                    )
+                    self.transform_summary.increment_skipped_rows()
+                    self.transform_summary.mark_as_complete()
+                    return
                 self.observation_status, rule = classify_pdc_hazard(
                     pdc_hazard_data.description,
                     start_ms=float(pdc_hazard_data.start_Date) if pdc_hazard_data.start_Date else None,
