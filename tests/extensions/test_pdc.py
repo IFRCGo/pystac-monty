@@ -20,6 +20,7 @@ from pystac_monty.sources.pdc import (
     PDCDataSource,
     PDCTransformer,
     classify_pdc_hazard,
+    map_pdc_biomedical_title,
 )
 from tests.conftest import get_data_file
 from tests.extensions.test_monty import CustomValidator
@@ -209,7 +210,7 @@ class PDCTest(unittest.TestCase):
         ]
 
         for hazard_type in pdc_types:
-            codes = transformer._map_pdc_to_hazard_codes(hazard_type)
+            codes = transformer._map_pdc_to_hazard_codes(hazard_type, title="Cholera Outbreak - Kenya")
             assert codes is not None, f"No mapping for {hazard_type}"
             assert len(codes) >= 2, f"Insufficient codes for {hazard_type}"
             assert codes[0] in valid_2025_codes, f"{hazard_type}: {codes[0]} is not a UNDRR-ISC 2025 code"
@@ -844,3 +845,113 @@ def test_the_rule_can_be_turned_off():
     assert len(transformer.make_items()) == 21
     assert transformer.observation_status == PDC_WARNING
     assert transformer.transform_summary.skipped_rows == 0
+
+
+# --- BIOMEDICAL: the disease from the title (IFRCGo/monty-stac-extension#257) ---------------
+
+
+@pytest.mark.parametrize(
+    "title, expected_codes, expected_found",
+    [
+        ("Haiti - Cholera Outbreak", ["BI0204", "nat-bio-epi-bac", "EP"], "Cholera"),
+        ("Dengue Fever Outbreak - Pakistan", ["BI0207", "nat-bio-epi-vir", "EP"], "Dengue"),
+        ("Denue Fever - Togdheer Region, Somalia", ["BI0207", "nat-bio-epi-vir", "EP"], "Dengue"),
+        ("Monkeypox - Cameroon", ["BI0224", "nat-bio-epi-vir", "EP"], "Mpox"),
+        ("MPox Outbreak - Madagascar", ["BI0224", "nat-bio-epi-vir", "EP"], "Mpox"),
+        ("Novel Coronavirus (COVID-19) - Africa", ["BI0205", "nat-bio-epi-vir", "EP"], "COVID-19"),
+        ("Middle East Respiratory Syndrome Coronavirus (MERS-CoV) - China", ["BI0223", "nat-bio-epi-vir", "EP"], "MERS"),
+        ("Yellow Fever (Imported) - Kenya", ["BI0241", "nat-bio-epi-vir", "EP"], "Yellow Fever"),
+        ("Meningococcal disease - Niger", ["BI0222", "nat-bio-epi-bac", "EP"], "Meningitis"),
+        ("Pertussis (Whooping Cough) Outbreak - Vanuatu", ["BI0227", "nat-bio-epi-bac", "EP"], "Pertussis"),
+        ("Malaria - Madagascar", ["BI0219", "nat-bio-epi-par", "EP"], "Malaria"),
+        # Two diseases: the first one in the title, misspelled
+        ("Malaira and Diptheria - Algeria", ["BI0219", "nat-bio-epi-par", "EP"], "Malaria"),
+        # The three group codes: no code for the disease itself
+        ("Nipah Virus Encephalitis - Kerala State, India", ["BI0113", "nat-bio-epi-vir", "EP"], "Nipah"),
+        ("Oropouche virus disease - Peru", ["BI0108", "nat-bio-epi-vir", "EP"], "Oropouche"),
+        ("Scabies Outbreak - Northwest Syria", ["BI0105", "nat-bio-epi-par", "EP"], "Scabies"),
+        # A non-breaking hyphen (U+2011), as in PDC's title
+        ("Foot\u2011and\u2011Mouth Disease \u2013 Cyprus", ["BI0306", "nat-bio-epi-vir", "EP"], "Foot-and-Mouth Disease"),
+        # Accents are ignored
+        ("Choléra - Haïti", ["BI0204", "nat-bio-epi-bac", "EP"], "Cholera"),
+        ("Guillain-Barré Syndrome - Americas", ["BI0101", "nat-bio-epi-dis", "EP"], "general"),
+        # An outbreak word and no disease of the table: the general code
+        ("Guillain-Barre Syndrome - Americas", ["BI0101", "nat-bio-epi-dis", "EP"], "general"),
+        ("Legionellosis - New York City, United States", ["BI0101", "nat-bio-epi-dis", "EP"], "general"),
+        ("Unexplained Cluster of Deaths - Liberia", ["BI0101", "nat-bio-epi-dis", "EP"], "general"),
+        ("Multiple Outbreaks - Cox\u2019s Bazar, Bangladesh", ["BI0101", "nat-bio-epi-dis", "EP"], "general"),
+        # Not a disease outbreak: no code, no item
+        ("Air Quality - Northern Cariboo, Canada", None, "excluded"),
+        ("Water Contamination - Medstead, Canada", None, "excluded"),
+        ("Drinking Water - Some Town, Canada", None, "excluded"),
+        ("Health - SE of Prince Albert, Saskatchewan, Canada", None, "none"),
+        ("Ashfall Warning - Kilauea Volcano, Hawaii County, Hawaii, USA", None, "none"),
+        ("Severe Haze/Smoke (Indonesia Fires) - SE Asia", None, "excluded"),
+        # Excluded even with a disease or an outbreak word
+        ("Drinking Water Advisory - E. coli infection - Town", None, "excluded"),
+        ("Water Contamination - Cholera Outbreak - Town", None, "excluded"),
+        ("Water Quality - Legionella - Town", None, "excluded"),
+        ("Air Quality - Wildfire smoke disease risk", None, "excluded"),
+        ("Biomedical (Water Contamination)- Bhagirathpura, Indore, India", None, "excluded"),
+        ("", None, "none"),
+        (None, None, "none"),
+    ],
+)
+def test_map_pdc_biomedical_title(title, expected_codes, expected_found):
+    assert map_pdc_biomedical_title(title) == (expected_codes, expected_found)
+
+
+def test_biomedical_disease_codes_are_undrr_2025_codes():
+    profiles = MontyHazardProfiles().get_profiles()
+    valid = set(profiles["undrr_2025_key"].dropna())
+    emdat = set(profiles["emdat_key"].dropna())
+    for title in ("Cholera", "Dengue", "Nipah", "Oropouche", "Scabies", "Foot-and-Mouth", "Guillain-Barre Syndrome"):
+        codes, _ = map_pdc_biomedical_title(title)
+        assert codes[0] in valid
+        assert codes[1] in emdat
+        assert codes[2] == "EP"
+
+
+def _biomedical_items(monkeypatch, title: str):
+    """The items of the observed volcano record, given as a BIOMEDICAL hazard with *title*"""
+    monkeypatch.setattr(PDCTransformer, "observed_only", True)
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {**transformer._get_hazard_data(), "type_ID": "BIOMEDICAL", "hazard_Name": title}
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+    return transformer, items
+
+
+def test_biomedical_outbreak_gets_the_code_of_its_disease(monkeypatch, caplog):
+    transformer, items = _biomedical_items(monkeypatch, "Cholera Outbreak - Kenya")
+
+    event_item = next(item for item in items if item.properties["roles"][1] == "event")
+    hazard_item = next(item for item in items if item.properties["roles"][1] == "hazard")
+    assert MontyExtension.ext(event_item).hazard_codes == ["BI0204", "EP", "nat-bio-epi-bac"]
+    assert MontyExtension.ext(hazard_item).hazard_codes == ["BI0204"]
+    assert "BI0204" in MontyExtension.ext(event_item).correlation_id
+    # The keywords come from the UNDRR-ISC 2025 code: the EM-DAT key would add "Airborne Diseases"
+    keywords = event_item.properties["keywords"]
+    assert "Cholera (Human)" in keywords
+    assert not any("Airborne" in keyword for keyword in keywords)
+    assert transformer.transform_summary.success_rows == 1
+    assert "general code" not in caplog.text
+
+
+def test_biomedical_outbreak_without_known_disease_gets_the_general_code(monkeypatch, caplog):
+    transformer, items = _biomedical_items(monkeypatch, "Elizabethkingia Infection, Multi-state, United States")
+
+    hazard_item = next(item for item in items if item.properties["roles"][1] == "hazard")
+    assert MontyExtension.ext(hazard_item).hazard_codes == ["BI0101"]
+    assert "names no known disease" in caplog.text
+    assert "Elizabethkingia" in caplog.text
+
+
+def test_biomedical_hazard_that_is_not_an_outbreak_gives_no_item(monkeypatch, caplog):
+    transformer, items = _biomedical_items(monkeypatch, "Air Quality - Northern Cariboo, Canada")
+
+    assert items == []
+    summary = transformer.transform_summary
+    assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)
+    assert "is not a disease outbreak" in caplog.text
+    assert "Air Quality - Northern Cariboo" in caplog.text
