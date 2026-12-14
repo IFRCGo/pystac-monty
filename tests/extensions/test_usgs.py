@@ -8,11 +8,12 @@ import pytest
 from parameterized import parameterized
 
 from pystac_monty.extension import MontyExtension
-from pystac_monty.geocoding import WorldAdministrativeBoundariesGeocoder
+from pystac_monty.geocoding import MockGeocoder, WorldAdministrativeBoundariesGeocoder
 from pystac_monty.hazard_profiles import MontyHazardProfiles
 from pystac_monty.sources.common import File, USGSDataSourceType
 from pystac_monty.sources.gdacs import DataType
 from pystac_monty.sources.usgs import USGSDataSource, USGSTransformer
+from pystac_monty.validators.usgs import USGSValidator
 from tests.conftest import get_data_file
 from tests.extensions.test_monty import CustomValidator
 from tests.utils.test_utils import assert_processing_extension_fields, request_for_schema, validate_correlation_id
@@ -457,3 +458,39 @@ class USGSTest(unittest.TestCase):
             if monty_item_ext.is_source_hazard():
                 # Should contain code based on UNDRR-ISC 2025
                 self.assertTrue(monty_item_ext.hazard_codes[0] == "GH0101")
+
+
+def _usgs_event_data() -> dict:
+    with open("./tests/data/usgs/details.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@pytest.mark.parametrize(
+    "shakemap, coordinates, expected",
+    [
+        (True, None, "shakemap"),
+        (False, [86.5, 29.0, 10.0], 10.0),
+        (False, [86.5, 29.0, None], None),
+        (False, [86.5, 29.0], None),
+    ],
+)
+def test_eq_depth_is_a_float_or_absent(shakemap, coordinates, expected):
+    """GeoParquet export needs one type per column: `eq:depth` is never a placeholder string"""
+    data = _usgs_event_data()
+    if not shakemap:
+        data["properties"]["products"].pop("shakemap", None)
+    if coordinates is not None:
+        data["geometry"]["coordinates"] = coordinates
+    item_data = USGSValidator(**data)
+    transformer = load_scenarios([tibetan_plateau_eq])[0]
+    transformer.geocoder = MockGeocoder()
+
+    item = transformer.make_source_event_item(item_data)
+
+    if expected == "shakemap":
+        expected = float(item_data.properties.products.shakemap[0].properties.depth)
+    if expected is None:
+        assert "eq:depth" not in item.properties
+    else:
+        assert isinstance(item.properties["eq:depth"], float)
+        assert item.properties["eq:depth"] == expected

@@ -111,6 +111,11 @@ RESPONSE_TYPE_SENDAI: dict[str, list[str]] = {
     "eo-sr": ["G"],
 }
 
+# Integer properties of the sat extension
+_SAT_INTEGER_PROPS = ("sat:absolute_orbit", "sat:relative_orbit")
+# Asset fields that upstream sends either as a list or as a single string
+_ASSET_LIST_FIELDS = ("s_expressions",)
+
 _INTERNAL_CHARTER_PROPS = {
     "cpe:status",
     "cpe:notified",
@@ -628,7 +633,44 @@ class CharterTransformer(MontyDataTransformer[CharterDataSource]):
         for key in list(cleaned):
             if key.startswith("cpe:") or cleaned[key] is None:
                 cleaned.pop(key, None)
+        # NOTE: The sat extension requires integer orbits; upstream sometimes sends strings such as "43044"
+        for key in _SAT_INTEGER_PROPS:
+            if key in cleaned:
+                orbit = CharterTransformer._as_int(cleaned[key])
+                if orbit is None:
+                    cleaned.pop(key)
+                else:
+                    cleaned[key] = orbit
         return cleaned
+
+    @staticmethod
+    def _as_int(value: Any) -> Optional[int]:
+        """An int, a digit string or an integral float to int; None otherwise"""
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float):
+            return int(value) if value.is_integer() else None
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+            return int(value.strip())
+        return None
+
+    @staticmethod
+    def _clean_assets(assets: dict[str, Any]) -> dict[str, Asset]:
+        """Upstream assets with list-valued fields kept as lists (GeoParquet needs one type per column)"""
+        cleaned_assets = {}
+        for key, asset in assets.items():
+            asset = dict(asset)
+            for field in _ASSET_LIST_FIELDS:
+                value = asset.get(field)
+                if isinstance(value, str):
+                    if value.strip():
+                        asset[field] = [value]
+                    else:
+                        asset.pop(field)
+            cleaned_assets[key] = Asset.from_dict(asset)
+        return cleaned_assets
 
     @staticmethod
     def _response_stac_extensions(source_doc: dict[str, Any]) -> list[str]:
@@ -841,7 +883,7 @@ class CharterTransformer(MontyDataTransformer[CharterDataSource]):
                 item.properties["datetime"] = raw_datetime
                 item.properties[MONTY_SOURCE_DATETIME_PROPERTY] = raw_datetime
             item.stac_extensions = self._response_stac_extensions(dataset_doc)
-            item.assets = {key: Asset.from_dict(asset) for key, asset in dataset_doc.get("assets", {}).items()}
+            item.assets = self._clean_assets(dataset_doc.get("assets", {}))
             self._add_response_item_links(
                 item, event_href, hazard_items, props["disaster:types"], web_href, act_props.get("disaster:activation_id")
             )
@@ -939,7 +981,7 @@ class CharterTransformer(MontyDataTransformer[CharterDataSource]):
             item.stac_extensions = self._response_stac_extensions(vap) if api_sidecar else [SCHEMA_URI, DISASTER_SCHEMA_URI]
 
             if api_sidecar:
-                item.assets = {key: Asset.from_dict(asset) for key, asset in vap.get("assets", {}).items()}
+                item.assets = self._clean_assets(vap.get("assets", {}))
             else:
                 hazard_keywords = self.hazard_profiles.get_keywords(response_hazard_codes)
                 item.properties["keywords"] = sorted(
