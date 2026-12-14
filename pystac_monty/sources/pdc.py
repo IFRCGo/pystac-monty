@@ -66,6 +66,16 @@ PDC_IMPACT_FIELD_LABELS = {
     ("capital", "hospital"): "Hospital capital",
 }
 
+# --- Alert level ---------------------------------------------------------------------------
+# PDC has no number for the severity of a hazard. `severity_ID` is an ordered list of four alert
+# levels (PDC, 2 December 2026, IFRCGo/monty-stac-extension#257). The hazard item gives the rank
+# of the level, because the schema requires a number. The rank is ordinal: it is not a measure of
+# the hazard, and it is not comparable with the severity of another source.
+PDC_ALERT_LEVEL_RANKS = {"INFORMATION": 1, "ADVISORY": 2, "WATCH": 3, "WARNING": 4}
+PDC_ALERT_LEVEL_UNIT = "PDC alert level (rank 1 to 4)"
+# The value for a `severity_ID` that is not one of the four levels
+PDC_ALERT_LEVEL_NOT_RANKED = 0
+
 # --- Observed hazard or warning (temporary rule) -------------------------------------------
 # PDC publishes observed hazards (an earthquake that occurred, a fire that a satellite detected)
 # and warnings (an agency or a model says that a hazard is expected or possible) with the same
@@ -519,9 +529,19 @@ class PDCTransformer(MontyDataTransformer):
         monty = MontyExtension.ext(hazard_item)
         monty.hazard_codes = [self.hazard_profiles.get_undrr_2025_code(hazard_codes=monty.hazard_codes)]
         # Hazard Detail
+        severity_rank = PDC_ALERT_LEVEL_RANKS.get((hazard_data.severity_ID or "").strip().upper())
+        if severity_rank is None:
+            logger.warning(
+                "PDC hazard %s has the alert level %s, which is not one of %s. The severity value is %s.",
+                hazard_data.hazard_ID,
+                hazard_data.severity_ID,
+                list(PDC_ALERT_LEVEL_RANKS),
+                PDC_ALERT_LEVEL_NOT_RANKED,
+            )
+            severity_rank = PDC_ALERT_LEVEL_NOT_RANKED
         monty.hazard_detail = HazardDetail(
-            severity_value=0.1,  # 0.1 is passed inorder to pass validation it means None in this case
-            severity_unit="PDC Severity Score",
+            severity_value=severity_rank,
+            severity_unit=PDC_ALERT_LEVEL_UNIT,
             severity_label=hazard_data.severity_ID,
             estimate_type=MontyEstimateType.PRIMARY,
         )
