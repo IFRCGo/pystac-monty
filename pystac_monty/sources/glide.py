@@ -467,8 +467,8 @@ class GlideTransformer(MontyDataTransformer[GlideDataSource]):
         magnitude = parse_glide_magnitude(item.properties.get("magnitude"))
 
         return HazardDetail(
-            # NOTE: GLIDE uses 0 when the magnitude is unknown; -1 bypasses the validation
-            severity_value=magnitude if magnitude else -1,
+            # GLIDE uses 0 when the magnitude is unknown
+            severity_value=magnitude or None,
             severity_unit="glide",
             estimate_type=MontyEstimateType.PRIMARY,
         )

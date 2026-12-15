@@ -423,8 +423,16 @@ class GlideTest(unittest.TestCase):
         for blank in (" ", "", None, "Category 4"):
             item = transformer.make_source_event_items(self._make_glideset_row(magnitude=blank))
             assert "magnitude" not in item.properties
+
+    def test_unknown_severity_is_null(self):
+        """GLIDE gives an empty text or 0 for an unknown magnitude: the severity is null, not -1"""
+        transformer = self._make_transformer()
+
+        for unknown in (" ", "", None, "0", 0):
+            item = transformer.make_source_event_items(self._make_glideset_row(magnitude=unknown))
             hazard_item = transformer.make_hazard_event_items(item)
-            assert MontyExtension.ext(hazard_item).hazard_detail.severity_value == -1
+            detail = hazard_item.to_dict()["properties"]["monty:hazard_detail"]
+            assert detail == {"severity_value": None, "severity_unit": None, "estimate_type": "primary"}
 
 
 @pytest.mark.parametrize(
