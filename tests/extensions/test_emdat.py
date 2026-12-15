@@ -563,11 +563,8 @@ class TestEmdatHazardCodeMappingDrift(unittest.TestCase):
             "tec-tra-roa-roa",
             "nat-cli-wil-for",
             "nat-cli-wil-lan",
-            "nat-geo-env-coa",
-            "tec-mis-exp-exp",
             "nat-hyd-mmw-lan",
             "tec-mis-fir-fir",
-            "tec-ind-col-col",
             "nat-hyd-mmw-ava",
         ]
         hazard_codes = {key: self.transformer.map_emdat_to_hazard_codes(key) for key in classification_keys}
@@ -710,10 +707,14 @@ def _transform_rows(rows: list[dict], as_file: bool) -> tuple[list, EMDATTransfo
 
 
 @pytest.mark.parametrize("as_file", [False, True])
-def test_row_with_unmapped_key_is_skipped_not_failed(as_file: bool) -> None:
-    """A classification key with no hazard code gives no item and counts as skipped (issue #309)."""
+@pytest.mark.parametrize(
+    "classif_key",
+    ["nat-bio-epi-vir", "nat-geo-env-coa", "mix-mix-mix-mix", "tec-mis-exp-exp", "tec-ind-col-col"],
+)
+def test_row_with_unmapped_key_is_skipped_not_failed(classif_key: str, as_file: bool) -> None:
+    """A classification key with no UNDRR-ISC 2025 code gives no item and counts as skipped (issue #309)."""
     mapped = json_mock_data["data"]["public_emdat"]["data"][0]
-    unmapped = {**mapped, "disno": "2025-9999-USA", "classif_key": "nat-bio-epi-vir"}
+    unmapped = {**mapped, "disno": "2025-9999-USA", "classif_key": classif_key}
 
     items, transformer = _transform_rows([mapped, unmapped], as_file=as_file)
 
