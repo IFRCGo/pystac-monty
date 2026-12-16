@@ -9,10 +9,14 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Generator, List, Literal, Optional, Tuple, Union
 
-import requests
+try:
+    import requests
+except ImportError:  # extra "http"
+    requests = None  # type: ignore[assignment]
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pystac import Collection, Item, Link
 
+from pystac_monty._optional import require
 from pystac_monty.extension import __version__ as PYSTAC_MONTY_VERSION
 from pystac_monty.geocoding import MontyGeoCoder
 
@@ -314,7 +318,7 @@ class MontyDataTransformer(typing.Generic[DataSource]):
     def _load_collection(self, io_url: str, collection_id: str) -> Collection:
         """Load a collection and set its self link to the canonical GitHub URL."""
         if io_url.startswith("http"):
-            response = requests.get(io_url, timeout=60)
+            response = require(requests, "requests", "http").get(io_url, timeout=60)
             collection_dict = json.loads(response.text)
         else:
             with open(io_url, encoding="utf-8") as handle:

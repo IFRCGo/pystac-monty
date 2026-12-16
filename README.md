@@ -17,6 +17,8 @@ To install the library, use pip:
 pip install pystac_monty
 ```
 
+Some features need an extra: `http` (network fetches), `geocoding` (file-based geocoders) and `desinventar`. `pip install "pystac-monty[all]"` installs all of them. See [Installation](docs/docs/getting-started/installation.md).
+
 ## Usage
 
 ### Batch export (CLI)
@@ -69,7 +71,7 @@ To set up the development environment:
 
 ```sh
 pip install uv
-uv sync
+uv sync --all-extras
 ```
 
 To run the tests:
