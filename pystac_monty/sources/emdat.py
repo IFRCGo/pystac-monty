@@ -192,6 +192,8 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
                 self.transform_summary.increment_rows()
                 try:
                     data = EmdatDataValidator(**row_dict)
+                    if self._skip_unmapped_row(data):
+                        continue
                     if event_item := self.make_source_event_item(data):
                         hazard_item = self.make_hazard_event_item(event_item, data)
                         impact_items = self.make_impact_items(data, event_item)
@@ -218,6 +220,8 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
             row_dict = row.to_dict()
             try:
                 data = EmdatDataValidator(**row_dict)
+                if self._skip_unmapped_row(data):
+                    continue
                 if event_item := self.make_source_event_item(data):
                     hazard_item = self.make_hazard_event_item(event_item, data)
                     impact_items = self.make_impact_items(data, event_item)
@@ -234,6 +238,21 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
                 self.transform_summary.increment_failed_rows()
                 logger.warning("Failed to process emdat", exc_info=True)
         self.transform_summary.mark_as_complete()
+
+    def _skip_unmapped_row(self, row: EmdatDataValidator) -> bool:
+        """Skip a row whose classification key has no UNDRR-ISC 2025 code.
+
+        The row is counted as skipped, not as failed, and logged so that it can go to manual review.
+        """
+        if self.map_emdat_to_hazard_codes(row.classif_key):
+            return False
+        logger.warning(
+            "EM-DAT record %s has no UNDRR-ISC 2025 code for classification key '%s'. No item is made (manual review).",
+            row.disno,
+            row.classif_key,
+        )
+        self.transform_summary.increment_skipped_rows()
+        return True
 
     def make_source_event_item(self, row: EmdatDataValidator) -> Item | None:
         """Create a single event item from a DataFrame row"""
@@ -525,6 +544,11 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
 
         # EMDAT hazards classification mapping to UNDRR-ISC 2025 codes
 
+        # These EM-DAT keys are left out because their UNDRR-ISC 2025 codes are missing:
+        # - nat-geo-env-coa
+        # - mix-mix-mix-mix
+        # - tec-mis-exp-exp
+        # - tec-ind-col-col
         mapping = {
             "nat-met-sto-sev": ["MH0103", "nat-met-sto-sev", "ST"],
             "nat-met-sto-lig": ["MH0102", "nat-met-sto-lig", "ST"],
@@ -572,7 +596,6 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
             "nat-cli-wil-lan": ["EN0205", "nat-cli-wil-lan", "WF"],
             "nat-geo-env-des": ["EN0206", "nat-geo-env-des", "OT"],
             "nat-geo-env-soi": ["GH0403", "nat-geo-env-soi", "OT"],
-            "nat-geo-env-coa": ["nat-geo-env-coa"],
             "tec-ind-rad-rad": ["TL0601", "tec-ind-rad-rad", "AC"],
             "tec-mis-col-col": ["TL0201", "tec-mis-col-col", "AC"],
             "tec-ind-ind-ind": ["TL0309", "tec-ind-ind-ind", "AC"],
@@ -584,18 +607,13 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
             "tec-tra-rai-rai": ["TL0404", "tec-tra-rai-rai", "AC"],
             "tec-tra-roa-roa": ["TL0405", "tec-tra-roa-roa", "AC"],
             "nat-geo-env-sed": ["GH0405", "nat-geo-env-sed", "OT"],
-            "mix-mix-mix-mix": ["mix-mix-mix-mix"],
             "nat-bio-epi-dis": ["BI0101", "nat-bio-epi-dis", "EP"],
             "nat-bio-inf-loc": ["BI0402", "nat-bio-inf-loc", "IN"],
             "tec-ind-oil-oil": ["TL0301", "tec-ind-oil-oil", "AC"],
-            "tec-mis-exp-exp": ["tec-mis-exp-exp"],
             "nat-geo-mmd-sub": ["GH0308", "nat-geo-mmd-sub", "OT"],
             "nat-hyd-mmw-lan": ["GH0304", "nat-hyd-mmw-lan", "LS"],
             "tec-mis-fir-fir": ["TL0305", "tec-mis-fir-fir", "FR"],
-            "tec-ind-col-col": ["tec-ind-col-col"],
         }
 
-        if classification_key not in mapping:
-            logger.warning(f"EMDAT disaster type '{classification_key}' not found in UNDRR-ISC 2025 mapping.")
-
+        # A key that is not in the mapping gives no code: the transformer skips its row.
         return mapping.get(classification_key, [])
