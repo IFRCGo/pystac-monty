@@ -25,6 +25,7 @@ MH0405,MH0038,Snow,Precipitation-related,Meteorological & Hydrological,OT,
 MH0406,MH0039,Snow Storm,Precipitation-related,Meteorological & Hydrological,OT,
 MH0501,MH0047,Heatwave,Temperature-related,Meteorological & Hydrological,HT,nat-met-ext-hea
 MH0502,MH0040,Cold Wave,Temperature-related,Meteorological & Hydrological,CW,nat-met-ext-col
+MH0502,MH0040,Cold Wave,Temperature-related,Meteorological & Hydrological,OT,nat-met-ext-sev
 MH0503,MH0041,Dzud,Temperature-related,Meteorological & Hydrological,OT,nat-met-ext-sev
 MH0504,MH0042,Freeze,Temperature-related,Meteorological & Hydrological,OT,nat-met-ext-sev
 MH0505,MH0043,Frost (Hoar Frost),Temperature-related,Meteorological & Hydrological,OT,nat-met-ext-sev
@@ -126,7 +127,6 @@ CH0104,,Mercury,Heavy Metals & Trace Element Contaminants,Chemical,OT,
 CH0105,,Fluoride & Iodine/Iodide Excess or Inadequate Intake,Heavy Metals & Trace Element Contaminants,Chemical,OT,
 CH0201,,Aflatoxins,Carcinogens,Chemical,OT,
 CH0202,,Asbestos,Carcinogens,Chemical,OT,
-CH0203,,Benzene & Hydrocarbons,Carcinogens,Chemical,AC,tec-ind-oil-oil
 CH0203,,Benzene & Hydrocarbons,Carcinogens,Chemical,OT,
 CH0300,,Toxic Gases,Toxic Gases,Chemical,OT,
 CH0301,,Ammonia,Toxic Gases,Chemical,OT,
@@ -224,12 +224,12 @@ BI0311,,Rift Valley Fever (Animal),Animal Infectious Diseases,Biological,,
 BI0312,,Rinderpest (Animal),Animal Infectious Diseases,Biological,,
 BI0313,,Oyster Disease Aquaculture,Animal Infectious Diseases,Biological,,
 BI0314,,Shrimp Diseases (Bacterial) - Acute Hepatic Pancreatic Necrosis,Animal Infectious Diseases,Biological,,
-BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,IN,nat-bio-inf-loc
 BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,IN,nat-bio-inf-gra
 BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,IN,nat-bio-inf-wor
 BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,IN,nat-bio-inf-inf
 BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,OT,
 BI0402,,Locust,Insect-related Diseases,Biological,IN,nat-bio-inf-loc
+BI0401,,Insect Pest Infestations,Insect-related Diseases,Biological,IN,nat-bio-inf-loc
 BI0402,,Locust,Insect-related Diseases,Biological,OT,
 BI0403,,Invasive weed/species,Insect-related Diseases,Biological,OT,
 BI0501,,Bacterial Plant Disease,Plant Diseases,Biological,OT,
@@ -264,6 +264,7 @@ TL0214,,Drain and Sewer Flooding,Construction / Structural Failure,Technological
 TL0215,,Reservoir Flooding,Construction / Structural Failure,Technological,OT,
 TL0301,,Leaks and Spills,Industrial Failure,Technological,AC,tec-ind-che-che
 TL0301,,Leaks and Spills,Industrial Failure,Technological,AC,tec-ind-gas-gas
+TL0301,,Leaks and Spills,Industrial Failure,Technological,AC,tec-ind-oil-oil
 TL0302,,Pollution,Industrial Failure,Technological,OT,
 TL0303,,Soil Pollution,Industrial Failure,Technological,OT,
 TL0304,,Explosion,Industrial Failure,Technological,AC,tec-ind-exp-exp

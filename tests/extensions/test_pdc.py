@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from datetime import datetime, timezone
 from os import makedirs
@@ -20,6 +21,7 @@ from pystac_monty.sources.pdc import (
     PDCDataSource,
     PDCTransformer,
     classify_pdc_hazard,
+    classify_pdc_temperature,
     map_pdc_biomedical_title,
 )
 from tests.conftest import get_data_file
@@ -174,6 +176,9 @@ class PDCTest(unittest.TestCase):
         assert transformer._map_pdc_to_hazard_codes("TSUNAMI") == ["MH0705", "nat-geo-ear-tsu", "TS"]
         assert transformer._map_pdc_to_hazard_codes("WILDFIRE") == ["EN0205", "nat-cli-wil-wil", "WF"]
         assert transformer._map_pdc_to_hazard_codes("HIGHWIND") == ["MH0301", "nat-met-sto-sto", "VW"]
+        # SEVEREWEATHER is the crosswalk row for severe weather, not the row of STORM
+        assert transformer._map_pdc_to_hazard_codes("SEVEREWEATHER") == ["MH0103", "nat-met-sto-sev", "ST"]
+        assert transformer._map_pdc_to_hazard_codes("STORM") == ["MH0103", "nat-met-sto-sto", "ST"]
 
     @parameterized.expand(load_scenarios(scenarios))
     def test_pdc_tech_social_hazard_codes_2025(self, transformer: PDCTransformer):
@@ -191,7 +196,6 @@ class PDCTest(unittest.TestCase):
             "BIOMEDICAL",
             "DROUGHT",
             "EARTHQUAKE",
-            "EXTREMETEMPERATURE",
             "FLOOD",
             "HIGHWIND",
             "LANDSLIDE",
@@ -210,7 +214,7 @@ class PDCTest(unittest.TestCase):
         ]
 
         for hazard_type in pdc_types:
-            codes = transformer._map_pdc_to_hazard_codes(hazard_type, title="Cholera Outbreak - Kenya")
+            codes = transformer._map_pdc_to_hazard_codes(hazard_type, hazard_name="Cholera Outbreak - Kenya")
             assert codes is not None, f"No mapping for {hazard_type}"
             assert len(codes) >= 2, f"Insufficient codes for {hazard_type}"
             assert codes[0] in valid_2025_codes, f"{hazard_type}: {codes[0]} is not a UNDRR-ISC 2025 code"
@@ -727,6 +731,8 @@ def test_items_do_not_copy_the_pdc_category_id():
     items = PDCTransformer(pdc_data_source, MockGeocoder()).make_items()
     assert len(items) == 21
     assert all("category_id" not in item.properties for item in items)
+    # The raw PDC GeoJSON is an asset link, not a free-form object in properties (breaks the GeoParquet export)
+    assert all("geometry_geojson" not in item.properties for item in items)
 
 
 volcano_scenario = {
@@ -837,6 +843,54 @@ def test_observed_only_skips_and_counts_an_unknown_description(monkeypatch):
     assert items == []
     assert transformer.observation_status == PDC_UNKNOWN
     assert transformer.transform_summary.skipped_rows == 1
+
+
+@pytest.mark.parametrize(
+    "severity_id, expected",
+    [("INFORMATION", 1), ("ADVISORY", 2), ("WATCH", 3), ("WARNING", 4), ("warning", 4), ("EXTREME", 0)],
+)
+def test_hazard_severity_is_the_rank_of_the_pdc_alert_level(severity_id, expected):
+    """PDC has no number for the severity, only four ordered alert levels"""
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {**transformer._get_hazard_data(), "severity_ID": severity_id}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    hazard_item = next(item for item in items if MontyExtension.ext(item).is_source_hazard())
+    detail = hazard_item.properties["monty:hazard_detail"]
+    assert detail["severity_value"] == expected
+    assert detail["severity_unit"] == "PDC alert level (rank 1 to 4)"
+    assert detail["severity_label"] == severity_id
+
+
+@pytest.mark.parametrize("category", ["EXERCISE", "RESPONSE", "OTHER", "exercise"])
+def test_a_hazard_that_is_not_an_event_gives_no_item(category):
+    """PDC: only `category_ID` EVENT is a real hazard. No fixture has another category, so the test changes one."""
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {**transformer._get_hazard_data(), "category_ID": category}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items == []
+    summary = transformer.transform_summary
+    assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)
+
+
+def test_the_category_check_is_not_part_of_the_observed_only_rule():
+    """With `observed_only` off (the autouse fixture), an exercise still gives no item"""
+    transformer = _transformer(scenario[1])
+    hazard_data = {**transformer._get_hazard_data(), "category_ID": "EXERCISE"}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        assert transformer.make_items() == []
+    assert transformer.transform_summary.skipped_rows == 1
+
+
+def test_the_fixtures_are_events():
+    for one in (scenario[1], volcano_scenario):
+        assert _transformer(one)._get_hazard_data()["category_ID"] == "EVENT"
 
 
 def test_the_rule_can_be_turned_off():
@@ -955,3 +1009,103 @@ def test_biomedical_hazard_that_is_not_an_outbreak_gives_no_item(monkeypatch, ca
     assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)
     assert "is not a disease outbreak" in caplog.text
     assert "Air Quality - Northern Cariboo" in caplog.text
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset is not available on this platform")
+@pytest.mark.parametrize("tz", ["UTC", "Europe/Paris", "Pacific/Honolulu"])
+def test_the_dates_do_not_depend_on_the_time_zone_of_the_machine(monkeypatch, tz):
+    """`start_Date` and `end_Date` are epoch milliseconds. The items must have the same UTC times on each machine."""
+    monkeypatch.setenv("TZ", tz)
+    time.tzset()
+    try:
+        items = _transformer(volcano_scenario).make_items()
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+    event_item = items[0]
+    assert event_item.datetime == datetime(2025, 6, 27, 13, 32, 0, tzinfo=timezone.utc)
+    assert event_item.properties["start_datetime"] == "2025-06-27T13:32:00+00:00"
+    assert event_item.properties["end_datetime"] == "2025-07-18T12:40:55.468000+00:00"
+
+
+@pytest.mark.parametrize(
+    "hazard_name, description, expected",
+    [
+        ("Extreme Temperature - Excessive Heat Warning", "", "heat"),
+        ("Heatwave in X", None, "heat"),
+        ("Extreme Temperature", "Hot weather is expected.", "heat"),
+        ("Extreme Cold Warning", "", "cold"),
+        ("Extreme Temperature", "A Freeze Warning was issued.", "cold"),
+        ("Extreme Temperature", "Freezing temperatures.", "cold"),
+        ("Wind Chill Advisory", "", "cold"),
+        ("Extreme Temperature", "Dangerous windchill values.", "cold"),
+        ("Winter weather", "", "cold"),
+        # The name is read first
+        ("Extreme Heat - Montreal", "A cold front will bring a return to seasonal temperatures.", "heat"),
+        ("Cold wave", "Heat is not expected.", "cold"),
+        # The name has both, so the description tells
+        ("Heat after the cold", "Hot weather is expected.", "heat"),
+        ("Heat after the cold", "Please monitor.", None),
+        ("Extreme Temperature", "A cold front will end the heat.", None),  # both
+        ("Frost - Ottawa, Ontario, Canada", "A frost advisory is in effect.", None),  # frost is not a cold wave
+        ("Extreme Temperature", "Please monitor.", None),  # neither
+        ("Extreme Temperature", "Hotel guests should stay inside.", None),  # 'hotel' is not 'hot'
+    ],
+)
+def test_classify_pdc_temperature(hazard_name, description, expected):
+    assert classify_pdc_temperature(hazard_name, description) == expected
+
+
+@pytest.mark.parametrize(
+    "hazard_name, expected_codes",
+    [
+        ("Excessive Heat Warning", ["MH0501", "nat-met-ext-hea", "HT"]),
+        ("Extreme Cold Warning", ["MH0502", "nat-met-ext-col", "CW"]),
+        ("Frost", None),
+        ("Extreme Temperature", None),
+    ],
+)
+def test_extreme_temperature_codes_from_the_words(hazard_name, expected_codes):
+    transformer = _transformer(volcano_scenario)
+    codes = transformer._map_pdc_to_hazard_codes("EXTREMETEMPERATURE", hazard_name=hazard_name, description="")
+    assert codes == expected_codes
+
+
+@pytest.mark.parametrize(
+    "hazard_name, expected_code",
+    [("Excessive Heat Warning", "MH0501"), ("Extreme Cold Warning", "MH0502")],
+)
+def test_extreme_temperature_makes_items_of_heat_or_cold(hazard_name, expected_code):
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {
+        **transformer._get_hazard_data(),
+        "type_ID": "EXTREMETEMPERATURE",
+        "hazard_Name": hazard_name,
+        "description": "Please monitor.",
+    }
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    hazard_item = next(item for item in items if item.properties["roles"][1] == "hazard")
+    assert MontyExtension.ext(hazard_item).hazard_codes == [expected_code]
+    assert transformer.transform_summary.success_rows == 1
+
+
+@pytest.mark.parametrize("hazard_name", ["Extreme Temperature", "Heat after the cold"])
+def test_extreme_temperature_not_heat_or_cold_is_skipped(hazard_name):
+    transformer = _transformer(volcano_scenario)
+    hazard_data = {
+        **transformer._get_hazard_data(),
+        "type_ID": "EXTREMETEMPERATURE",
+        "hazard_Name": hazard_name,
+        "description": "Please monitor.",
+    }
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items == []
+    summary = transformer.transform_summary
+    assert (summary.total_rows, summary.failed_rows, summary.skipped_rows, summary.success_rows) == (1, 0, 1, 0)

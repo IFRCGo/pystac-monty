@@ -514,6 +514,24 @@ class TestEmdatHazardCodeMappingDrift(unittest.TestCase):
         """'nat-bio-epi-dis' (general infectious disease) must use GLIDE 'EP'."""
         assert self.transformer.map_emdat_to_hazard_codes("nat-bio-epi-dis") == ["BI0101", "nat-bio-epi-dis", "EP"]
 
+    def test_crosswalk_default_rows_of_the_taxonomy(self) -> None:
+        """The keys that monty-stac-extension#252 changed take the default row of taxonomy.md."""
+        expected = {
+            "nat-met-ext-sev": ["MH0502", "nat-met-ext-sev", "OT"],  # Cold Wave, not Dzud (MH0503)
+            "nat-bio-inf-loc": ["BI0402", "nat-bio-inf-loc", "IN"],  # Locust, not Insect Pest Infestations (BI0401)
+            "tec-ind-oil-oil": ["TL0301", "tec-ind-oil-oil", "AC"],  # Leaks and Spills, not Benzene (CH0203)
+        }
+        for classification_key, codes in expected.items():
+            assert self.transformer.map_emdat_to_hazard_codes(classification_key) == codes
+        assert_hazard_code_dict_valid(expected, label="EMDAT_HAZARD_CODES")
+
+    def test_crosswalk_default_rows_come_first_in_the_profiles(self) -> None:
+        """A lookup by EM-DAT key takes the first row of HazardProfiles.csv, so that row is the default row."""
+        profiles = MontyHazardProfiles().get_profiles()
+        for classification_key, undrr_code in {"nat-met-ext-sev": "MH0502", "nat-bio-inf-loc": "BI0402"}.items():
+            first_row = profiles[profiles["emdat_key"] == classification_key].iloc[0]
+            assert first_row["undrr_2025_key"] == undrr_code
+
     def test_passthrough_entries_resolve_full_triplets(self) -> None:
         expected = {
             "nat-cli-wil-for": ["EN0205", "nat-cli-wil-for", "WF"],
@@ -545,11 +563,8 @@ class TestEmdatHazardCodeMappingDrift(unittest.TestCase):
             "tec-tra-roa-roa",
             "nat-cli-wil-for",
             "nat-cli-wil-lan",
-            "nat-geo-env-coa",
-            "tec-mis-exp-exp",
             "nat-hyd-mmw-lan",
             "tec-mis-fir-fir",
-            "tec-ind-col-col",
             "nat-hyd-mmw-ava",
         ]
         hazard_codes = {key: self.transformer.map_emdat_to_hazard_codes(key) for key in classification_keys}
@@ -674,3 +689,39 @@ def test_impact_items_have_a_readable_title_and_the_impact_keywords() -> None:
 
     hazard = next(item for item in items if MontyExtension.ext(item).is_source_hazard())
     assert hazard.properties["keywords"] == event.properties["keywords"]
+
+
+def _transform_rows(rows: list[dict], as_file: bool) -> tuple[list, EMDATTransformer]:
+    """Transform *rows* from memory or from a JSON file, and give the items and the transformer."""
+    data = {"data": {"public_emdat": {"data": rows}}}
+    if as_file:
+        tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+        json.dump(data, tmp)
+        tmp.close()
+        input_data: Union[File, Memory] = File(path=tmp.name, data_type=DataType.FILE)
+    else:
+        input_data = Memory(content=data, data_type=DataType.MEMORY)
+    data_source = EMDATDataSource(data=GenericDataSource(source_url="https://public.emdat.be/", input_data=input_data))
+    transformer = EMDATTransformer(data_source, MockGeocoder())
+    return list(transformer.get_stac_items()), transformer
+
+
+@pytest.mark.parametrize("as_file", [False, True])
+@pytest.mark.parametrize(
+    "classif_key",
+    ["nat-bio-epi-vir", "nat-geo-env-coa", "mix-mix-mix-mix", "tec-mis-exp-exp", "tec-ind-col-col"],
+)
+def test_row_with_unmapped_key_is_skipped_not_failed(classif_key: str, as_file: bool) -> None:
+    """A classification key with no UNDRR-ISC 2025 code gives no item and counts as skipped (issue #309)."""
+    mapped = json_mock_data["data"]["public_emdat"]["data"][0]
+    unmapped = {**mapped, "disno": "2025-9999-USA", "classif_key": classif_key}
+
+    items, transformer = _transform_rows([mapped, unmapped], as_file=as_file)
+
+    summary = transformer.transform_summary
+    assert summary.total_rows == 2
+    assert summary.skipped_rows == 1
+    assert summary.failed_rows == 0
+    assert summary.success_rows == 1
+    assert items
+    assert not any("2025-9999-USA" in item.id for item in items)
