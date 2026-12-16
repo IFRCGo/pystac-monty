@@ -725,3 +725,23 @@ def test_row_with_unmapped_key_is_skipped_not_failed(classif_key: str, as_file: 
     assert summary.success_rows == 1
     assert items
     assert not any("2025-9999-USA" in item.id for item in items)
+
+
+@pytest.mark.parametrize(
+    "magnitude, scale, expected",
+    [
+        (56, "Km2", (56.0, "Km2")),
+        (0, "°C", (0.0, "°C")),  # a real 0 stays 0
+        (None, "Km2", (None, None)),
+        (None, None, (None, None)),
+    ],
+)
+def test_unknown_severity_is_null(magnitude: float | None, scale: str | None, expected: tuple) -> None:
+    """An unknown EM-DAT magnitude gives a null severity, not -1 (monty-stac-extension issue #244)."""
+    row = {**json_mock_data["data"]["public_emdat"]["data"][0], "magnitude": magnitude, "magnitude_scale": scale}
+
+    items, _ = _transform_rows([row], as_file=False)
+
+    hazard = next(item for item in items if MontyExtension.ext(item).is_source_hazard())
+    detail = hazard.to_dict()["properties"]["monty:hazard_detail"]
+    assert (detail["severity_value"], detail["severity_unit"]) == expected

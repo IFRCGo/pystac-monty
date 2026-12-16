@@ -457,7 +457,7 @@ class EMDATTransformer(MontyDataTransformer[EMDATDataSource]):
         # First map EM-DAT classification to UNDRR-ISC codes
 
         return HazardDetail(
-            severity_value=row.magnitude or -1,  # Use -1 to avoid schema validation fail for null values
+            severity_value=row.magnitude,
             severity_unit=row.magnitude_scale or "emdat",
             estimate_type=MontyEstimateType.PRIMARY,
         )

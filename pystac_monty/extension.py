@@ -323,6 +323,10 @@ class HazardDetail(ABC):
     """Object that contains the details of the hazard.
     Preferably used only in a Hazard item. See the :stac-ext:`Monty Hazard Detail Object
     <monty#montyhazard_detail>` docs for details.
+
+    `severity_value` and `severity_unit` are always written, because the schema requires
+    them. The two are null together when the source gives no severity. Do not give a
+    placeholder such as -1.
     """
 
     properties: dict[str, Any]
@@ -337,10 +341,9 @@ class HazardDetail(ABC):
     ) -> None:
         self.properties = {}
 
-        if severity_value is not None:
-            self.severity_value = severity_value
-        if severity_unit:
-            self.severity_unit = severity_unit
+        self.severity_value = severity_value
+        # A unit with no value has no meaning, and the schema rejects it
+        self.severity_unit = severity_unit if severity_value is not None else None
         if severity_label:
             self.severity_label = severity_label
         if estimate_type:
@@ -351,21 +354,21 @@ class HazardDetail(ABC):
             self.properties[key] = value
 
     @property
-    def severity_value(self) -> float:
-        """The maximum value of the hazard."""
-        return get_opt(self.properties.get(HAZDET_SEV_VALUE_PROP))
+    def severity_value(self) -> float | None:
+        """The maximum value of the hazard. None when the source gives no severity."""
+        return self.properties.get(HAZDET_SEV_VALUE_PROP)
 
     @severity_value.setter
-    def severity_value(self, v: float) -> None:
+    def severity_value(self, v: float | None) -> None:
         self.properties[HAZDET_SEV_VALUE_PROP] = v
 
     @property
-    def severity_unit(self) -> str:
-        """The unit of the maximum value of the hazard."""
-        return get_opt(self.properties.get(HAZDET_SEV_UNIT_PROP))
+    def severity_unit(self) -> str | None:
+        """The unit of the maximum value of the hazard. None when `severity_value` is None."""
+        return self.properties.get(HAZDET_SEV_UNIT_PROP)
 
     @severity_unit.setter
-    def severity_unit(self, v: str) -> None:
+    def severity_unit(self, v: str | None) -> None:
         self.properties[HAZDET_SEV_UNIT_PROP] = v
 
     @property

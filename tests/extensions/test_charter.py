@@ -380,7 +380,9 @@ class CharterTest(unittest.TestCase):
 
         self.assertIsNotNone(detail)
         self.assertEqual(detail.estimate_type, "primary")
-        self.assertNotIn("severity_value", detail.properties)
+        # The schema requires the two fields: they are null when Charter gives no radius and no area
+        self.assertIsNone(detail.properties["severity_value"])
+        self.assertIsNone(detail.properties["severity_unit"])
 
     def test_unknown_area_stage_maps_to_primary_estimate(self) -> None:
         data = deepcopy(JSON_MOCK_DATA)
