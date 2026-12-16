@@ -930,7 +930,14 @@ def test_the_dates_do_not_depend_on_the_time_zone_of_the_machine(monkeypatch, tz
         ("Wind Chill Advisory", "", "cold"),
         ("Extreme Temperature", "Dangerous windchill values.", "cold"),
         ("Winter weather", "", "cold"),
-        ("Cold wave", "Heat is not expected.", None),  # both
+        # The name is read first
+        ("Extreme Heat - Montreal", "A cold front will bring a return to seasonal temperatures.", "heat"),
+        ("Cold wave", "Heat is not expected.", "cold"),
+        # The name has both, so the description tells
+        ("Heat after the cold", "Hot weather is expected.", "heat"),
+        ("Heat after the cold", "Please monitor.", None),
+        ("Extreme Temperature", "A cold front will end the heat.", None),  # both
+        ("Frost - Ottawa, Ontario, Canada", "A frost advisory is in effect.", None),  # frost is not a cold wave
         ("Extreme Temperature", "Please monitor.", None),  # neither
         ("Extreme Temperature", "Hotel guests should stay inside.", None),  # 'hotel' is not 'hot'
     ],
@@ -944,6 +951,7 @@ def test_classify_pdc_temperature(hazard_name, description, expected):
     [
         ("Excessive Heat Warning", ["MH0501", "nat-met-ext-hea", "HT"]),
         ("Extreme Cold Warning", ["MH0502", "nat-met-ext-col", "CW"]),
+        ("Frost", None),
         ("Extreme Temperature", None),
     ],
 )

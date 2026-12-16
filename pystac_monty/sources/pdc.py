@@ -152,7 +152,9 @@ def classify_pdc_hazard(
 
 
 # Heat or cold (EXTREMETEMPERATURE)
-# Handle based on the regex pattern and if both or neither are found; skip the item creation
+# The name is read first, because the description of a heat record can contain a cold word (for
+# example "a cold front will end the heat") and the reverse. The description is read only when
+# the name gives no result. If it has words of both kinds or of neither, no item is made.
 PDC_EXTREME_TEMPERATURE = "EXTREMETEMPERATURE"
 PDC_HEAT = "heat"
 PDC_COLD = "cold"
@@ -169,15 +171,16 @@ PDC_EXTREME_TEMPERATURE_CODES = {
 def classify_pdc_temperature(hazard_name: Optional[str], description: Optional[str]) -> Optional[str]:
     """Tell if a PDC EXTREMETEMPERATURE record is about heat or cold.
 
-    Returns `heat` or `cold`, or None when the words of *hazard_name* and *description*
-    are of both kinds or of neither kind.
+    Reads *hazard_name* first, and *description* only when the name has words of both kinds
+    or of neither kind. Returns `heat` or `cold`, or None when the description does not tell
+    either.
     """
-    text = f"{hazard_name or ''}\n{description or ''}"
-    is_cold = bool(PDC_COLD_PATTERN.search(text))
-    is_heat = bool(PDC_HEAT_PATTERN.search(text))
-    if is_cold == is_heat:
-        return None
-    return PDC_COLD if is_cold else PDC_HEAT
+    for text in (hazard_name or "", description or ""):
+        is_cold = bool(PDC_COLD_PATTERN.search(text))
+        is_heat = bool(PDC_HEAT_PATTERN.search(text))
+        if is_cold != is_heat:
+            return PDC_COLD if is_cold else PDC_HEAT
+    return None
 
 
 IMPACT_TYPE_LABELS = MontyImpactTypeLabel()
@@ -531,9 +534,9 @@ class PDCTransformer(MontyDataTransformer):
 
         A type in PDC_TYPES_WITHOUT_UNDRR_2025_CODE gives None, and no item is made for it.
 
-        EXTREMETEMPERATURE is heat or cold: `classify_pdc_temperature` reads *hazard_name* and
-        *description* to choose MH0501 (heatwave) or MH0502 (cold wave). It gives None when
-        the words do not tell.
+        EXTREMETEMPERATURE is heat or cold: `classify_pdc_temperature` reads *hazard_name*, then
+        *description*, to choose MH0501 (heatwave) or MH0502 (cold wave). It gives
+        None when the words do not tell.
 
         The UNDRR-ISC 2025 code is the reference classification for the Monty extension.
         All three codes are included for maximum interoperability.
