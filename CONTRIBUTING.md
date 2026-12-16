@@ -25,6 +25,7 @@ The risk model work (exposure as a class, then forecast) is on the branch `v2-ri
 
 - **Where a PR goes:** a change that needs the schema 2.x goes to `v2-risk-model`. All other changes go to `main`.
 - **Releases:** release-please opens a release PR on this branch too. Its merge publishes a release candidate to PyPI, for example `1.0.0rc1`. The GitHub release has the mark "pre-release". `pip install pystac-monty` does not select it; use `pip install --pre pystac-monty` or give the exact version.
+- **CI on a release PR:** GitHub does not start the CI for a PR that release-please opens, and the branch rule requires the CI. Close the release PR and open it again: the CI then starts.
 - **Separate files:** the branch uses `release-please-config.v2-risk-model.json`, `.release-please-manifest.v2-risk-model.json` and `CHANGELOG.rc.md`. Thus a release on `main` does not change them.
 - **Sync from `main`:** merge `main` into the branch with a merge commit. Do not squash and do not rebase. After a release on `main`, `__version__` in `pystac_monty/extension.py` can have a conflict: keep the value of this branch.
 - **Submodule:** on this branch, the submodule points at a commit of the `v2-risk-model` branch of monty-stac-extension. In the steps below, read `v2-risk-model` in place of `main`.
