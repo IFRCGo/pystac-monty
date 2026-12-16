@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      # Pre-releases (alpha) of the risk model work. See CONTRIBUTING.md.
+      - v2-risk-model
 
 permissions:
   contents: write
@@ -25,8 +27,9 @@ jobs:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+          target-branch: ${{ github.ref_name }}
+          config-file: ${{ github.ref_name == 'v2-risk-model' && 'release-please-config.v2-risk-model.json' || 'release-please-config.json' }}
+          manifest-file: ${{ github.ref_name == 'v2-risk-model' && '.release-please-manifest.v2-risk-model.json' || '.release-please-manifest.json' }}
 
   publish:
     name: Publish to PyPI
