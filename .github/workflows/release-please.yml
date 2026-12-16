@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      # Pre-releases (rc) of the risk model work. See CONTRIBUTING.md.
+      # Pre-releases (alpha) of the risk model work. See CONTRIBUTING.md.
       - v2-risk-model
 
 permissions:

@@ -3,12 +3,12 @@
   "bootstrap-sha": "751ae84871cd95024d6c6ffb25cf26b138faa643",
   "versioning": "prerelease",
   "prerelease": true,
-  "prerelease-type": "rc.1",
+  "prerelease-type": "alpha.1",
   "packages": {
     ".": {
       "release-type": "python",
       "package-name": "pystac-monty",
-      "changelog-path": "CHANGELOG.rc.md",
+      "changelog-path": "CHANGELOG.alpha.md",
       "include-component-in-tag": false,
       "extra-files": [
         { "type": "generic", "path": "pystac_monty/extension.py" }
