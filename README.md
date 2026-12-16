@@ -71,7 +71,7 @@ To set up the development environment:
 
 ```sh
 pip install uv
-uv sync
+uv sync --all-extras
 ```
 
 To run the tests:
