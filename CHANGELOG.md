@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/IFRCGo/pystac-monty/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* **pdc:** write the PDC end date as the expiry of the record, not as the end of the hazard ([ef03f57](https://github.com/IFRCGo/pystac-monty/commit/ef03f5765e19b793f74615a1f8efc72345cd053d))
+* **pdc:** write the rank of the PDC alert level as hazard severity ([#317](https://github.com/IFRCGo/pystac-monty/issues/317)) ([b8a5774](https://github.com/IFRCGo/pystac-monty/commit/b8a5774af1b030868d2b43439d3017daf1940025))
+
+
+### Bug Fixes
+
+* **emdat:** handle when the hazard mapping is not found ([#320](https://github.com/IFRCGo/pystac-monty/issues/320)) ([751ae84](https://github.com/IFRCGo/pystac-monty/commit/751ae84871cd95024d6c6ffb25cf26b138faa643))
+* keep one JSON type per property in USGS, GLIDE and Charter items ([#311](https://github.com/IFRCGo/pystac-monty/issues/311)) ([b1b5cee](https://github.com/IFRCGo/pystac-monty/commit/b1b5cee59de0bf04fbe247e265ebad0becc109a0))
+* make openpyxl a runtime dependency ([#329](https://github.com/IFRCGo/pystac-monty/issues/329)) ([dcf9fe7](https://github.com/IFRCGo/pystac-monty/commit/dcf9fe78d16e556bb9680043e6212435ca3e45bd))
+* **pdc:** handle different categories of EXTREME TEMPERATURE hazard type ([#319](https://github.com/IFRCGo/pystac-monty/issues/319)) ([3b3946e](https://github.com/IFRCGo/pystac-monty/commit/3b3946ee2c333868d787aa9b4534f33ba214277d))
+* **pdc:** make no item for a hazard that is not an event ([#316](https://github.com/IFRCGo/pystac-monty/issues/316)) ([c567bbe](https://github.com/IFRCGo/pystac-monty/commit/c567bbe16991c1d87ec298078c152df499d93ccc))
+* **pdc:** read the PDC dates as UTC on each machine ([#323](https://github.com/IFRCGo/pystac-monty/issues/323)) ([151227a](https://github.com/IFRCGo/pystac-monty/commit/151227ae403da464cc10f3512705706ab8e5ea5a))
+* **pdc:** use the severe weather row of the crosswalk for SEVEREWEATHER ([#322](https://github.com/IFRCGo/pystac-monty/issues/322)) ([8e2f8f0](https://github.com/IFRCGo/pystac-monty/commit/8e2f8f0aa57f798432a2d5c6153a6e360fdd85df))
+
 ## [0.4.0](https://github.com/IFRCGo/pystac-monty/compare/v0.3.0...v0.4.0) (2026-11-30)
 
 
