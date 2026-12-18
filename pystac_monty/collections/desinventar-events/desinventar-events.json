@@ -1,0 +1,184 @@
+{
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+    "https://ifrcgo.org/monty-stac-extension/v1.3.0/schema.json"
+  ],
+  "type": "Collection",
+  "id": "desinventar-events",
+  "description": "Events mapped from the DesInventar disaster loss database. DesInventar is a conceptual and methodological tool for generating national disaster databases that provides access to disaster effects information at various scales, maintained by the United Nations Office for Disaster Risk Reduction (UNDRR). The database covers primarily Latin American countries and includes detailed information on disaster events with their impacts. Each event includes information on the hazard type, location, date, and various impact metrics. More information on the DesInventar mapping in Monty can be found in the [DesInventar Event Source Mappings](https://github.com/IFRCGo/monty-stac-extension/tree/main/model/sources/DesInventar#event-item).",
+  "roles": [
+    "event",
+    "source"
+  ],
+  "title": "DesInventar Mapped Events",
+  "license": "proprietary",
+  "keywords": [
+    "desinventar",
+    "disaster",
+    "event",
+    "natural hazard",
+    "flood",
+    "earthquake",
+    "wildfire",
+    "drought",
+    "tropical cyclone",
+    "landslide",
+    "tsunami",
+    "latin america",
+    "disaster loss",
+    "undrr"
+  ],
+  "providers": [
+    {
+      "name": "DesInventar",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://www.desinventar.net/",
+      "email": "undrr-bonn@un.org"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180,
+          -90,
+          180,
+          90
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "1800-01-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "summaries": {
+    "datetime": {
+      "minimum": "2015-06-23T00:00:00Z",
+      "maximum": "2024-07-10T13:44:56Z"
+    },
+    "roles": [
+      "event",
+      "source"
+    ],
+    "monty:country_codes": [
+      "ARG",
+      "BOL",
+      "BRA",
+      "CHL",
+      "CHN",
+      "COL",
+      "CRI",
+      "CUB",
+      "DOM",
+      "ECU",
+      "ESP",
+      "GTM",
+      "HND",
+      "HTI",
+      "JAM",
+      "MEX",
+      "NIC",
+      "PAN",
+      "PER",
+      "PRI",
+      "PRY",
+      "SLV",
+      "URY",
+      "VEN"
+    ],
+    "monty:hazard_codes": [
+      "nat-hyd-flo-coa",
+      "nat-hyd-flo-fla",
+      "nat-hyd-flo-riv",
+      "FL",
+      "nat-hyd-flo-flo",
+      "MH0600",
+      "EQ",
+      "nat-geo-ear-gro",
+      "GH0101",
+      "WF",
+      "nat-cli-wil-for",
+      "EN0205",
+      "nat-cli-wil-lan",
+      "nat-cli-dro-dro",
+      "TC",
+      "nat-met-sto-tro",
+      "MH0309",
+      "nat-met-ext-col",
+      "nat-met-ext-hea",
+      "nat-geo-vol-vol",
+      "LS",
+      "nat-geo-mmd-lan",
+      "GH0300",
+      "nat-hyd-mmw-lan",
+      "GH0304",
+      "nat-hyd-mmw-mud",
+      "nat-hyd-mmw-ava",
+      "nat-met-fog-fog",
+      "nat-met-sto-hai",
+      "nat-met-sto-lig",
+      "nat-met-sto-san",
+      "nat-met-sto-sur",
+      "nat-met-sto-tor",
+      "TS",
+      "nat-geo-ear-tsu",
+      "MH0705",
+      "nat-bio-epi-dis",
+      "nat-geo-env-coa",
+      "nat-geo-env-sed",
+      "OT",
+      "nat-geo-mmd-sub",
+      "GH0308"
+    ]
+  },
+  "assets": {
+    "thumbnail": {
+      "href": "https://www.seesac.org/f/pics/News-1/DesInventar_m.jpg",
+      "type": "image/jpeg",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "DesInventar Logo"
+    }
+  },
+  "links": [
+    {
+      "rel": "self",
+      "href": "desinventar-events.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "https://github.com/IFRCGo/monty-stac-extension/tree/main/model/sources/DesInventar#event-item",
+      "type": "text/html",
+      "title": "DesInventar Event Item Source Mappings"
+    },
+    {
+      "rel": "item",
+      "href": "./grd-194.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./grd-200.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./grd-201.json",
+      "type": "application/json"
+    }
+  ]
+}
