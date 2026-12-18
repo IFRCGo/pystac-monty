@@ -211,6 +211,101 @@ PDC_TYPES_WITHOUT_UNDRR_2025_CODE = {
 }
 
 
+# --- BIOMEDICAL: the disease from the title ---------------
+# PDC's BIOMEDICAL type holds disease outbreaks, air quality, water contamination and other
+# health notices. PDC has no disease field, so the transformer reads the disease from
+# `hazard_Name`. Only disease outbreaks get an item:
+#
+# - a title about air quality, water or smoke gets no item, even with a disease word in it;
+# - a title with a disease of the tuple below gets that disease's UNDRR-ISC 2025 code;
+# - a title with an outbreak word and no disease of the table gets the general code;
+# - any other title (air quality, water contamination, "Health - ...", ash, ...) gets no item.
+#
+# Each skipped title and each general-code title is logged, so a new disease or a new naming
+# by PDC shows after each run.
+#
+# Codes: [UNDRR-ISC 2025, EM-DAT, GLIDE]. GLIDE is `EP` (epidemic) for every disease. The
+# EM-DAT key is the epidemic subtype of the pathogen: viral, bacterial or parasitic.
+PDC_EMDAT_VIRAL = "nat-bio-epi-vir"
+PDC_EMDAT_BACTERIAL = "nat-bio-epi-bac"
+PDC_EMDAT_PARASITIC = "nat-bio-epi-par"
+PDC_EMDAT_DISEASE = "nat-bio-epi-dis"
+PDC_GLIDE_EPIDEMIC = "EP"
+
+# (disease, pattern on the lowercase title, UNDRR-ISC 2025 code, EM-DAT key).
+# The patterns accept the misspellings found in PDC's titles ("Denue", "Malaira", "Diptheria").
+PDC_BIOMEDICAL_DISEASES: tuple[tuple[str, str, str, str], ...] = (
+    ("Cholera", r"\bcholera\b", "BI0204", PDC_EMDAT_BACTERIAL),
+    ("Dengue", r"\bdeng?ue\b", "BI0207", PDC_EMDAT_VIRAL),
+    ("Measles", r"\bmeasles\b", "BI0221", PDC_EMDAT_VIRAL),
+    ("Ebola", r"\bebola\b", "BI0209", PDC_EMDAT_VIRAL),
+    ("Mpox", r"\b(?:m|monkey)pox\b", "BI0224", PDC_EMDAT_VIRAL),
+    ("Yellow Fever", r"\byellow fever\b", "BI0241", PDC_EMDAT_VIRAL),
+    ("COVID-19", r"\bcovid\b|\bsars-cov-2\b", "BI0205", PDC_EMDAT_VIRAL),
+    ("Lassa Fever", r"\blassa\b", "BI0215", PDC_EMDAT_VIRAL),
+    ("Marburg", r"\bmarburg\b", "BI0220", PDC_EMDAT_VIRAL),
+    ("MERS", r"\bmers\b|\bmiddle east respiratory syndrome\b", "BI0223", PDC_EMDAT_VIRAL),
+    ("Chikungunya", r"\bchikungunya\b", "BI0203", PDC_EMDAT_VIRAL),
+    ("Zika", r"\bzika\b", "BI0242", PDC_EMDAT_VIRAL),
+    ("Malaria", r"\bmalaria\b|\bmalaira\b", "BI0219", PDC_EMDAT_PARASITIC),
+    ("Meningitis", r"\bmeningitis\b|\bmeningococcal\b", "BI0222", PDC_EMDAT_BACTERIAL),
+    ("Nipah", r"\bnipah\b", "BI0113", PDC_EMDAT_VIRAL),  # Zoonotic Diseases: no code for Nipah
+    ("Plague", r"\bplague\b", "BI0228", PDC_EMDAT_BACTERIAL),
+    ("Avian Influenza", r"\bavian influenza\b|\bbird flu\b|\bh5n1\b", "BI0245", PDC_EMDAT_VIRAL),
+    ("Diphtheria", r"\bdiph?theria\b", "BI0208", PDC_EMDAT_BACTERIAL),
+    ("Pertussis", r"\bpertussis\b|\bwhooping cough\b", "BI0227", PDC_EMDAT_BACTERIAL),
+    ("Foot-and-Mouth Disease", r"\bfoot\W+and\W+mouth\b", "BI0306", PDC_EMDAT_VIRAL),  # animal disease
+    ("Oropouche", r"\boropouche\b", "BI0108", PDC_EMDAT_VIRAL),  # Vector Borne Diseases: no code for Oropouche
+    ("Scabies", r"\bscabies\b", "BI0105", PDC_EMDAT_PARASITIC),  # Neglected Tropical Diseases: no code for scabies
+)
+
+# A title with one of these and no disease gets the general code. The words come
+# from the decision on #257;
+PDC_BIOMEDICAL_GENERAL_PATTERN = (
+    r"\boutbreaks?\b|\bvirus\b|\bfever\b|\bdiseases?\b|\binfections?\b|\bsyndrome\b|\blegionell\w*|\bcluster of deaths\b"
+)
+PDC_BIOMEDICAL_GENERAL_CODES = ["BI0101", PDC_EMDAT_DISEASE, PDC_GLIDE_EPIDEMIC]
+
+# A title with one of these is not a disease outbreak and gets no item, even when it has a
+# disease or an outbreak word (eg: "Drinking Water Advisory - E. coli infection"). Air quality
+# is out of scope until PDC has its own type for it (then EN0103); water contamination has no
+# UNDRR-ISC 2025 code.
+PDC_BIOMEDICAL_EXCLUDED_PATTERN = (
+    r"\bair quality\b|\bwater contamination\b|\bdrinking water\b|\bwater quality\b|\bhaze\b|\bsmoke\b"
+)
+
+
+def map_pdc_biomedical_title(title: Optional[str]) -> tuple[Optional[List[str]], str]:
+    """Give the hazard codes of a PDC BIOMEDICAL hazard from its title.
+
+    Returns the codes ([UNDRR-ISC 2025, EM-DAT, GLIDE]) and the name of what was found: a
+    disease of `PDC_BIOMEDICAL_DISEASES`, `general`, `excluded` or `none`. The codes are None
+    for `excluded` (a title of `PDC_BIOMEDICAL_EXCLUDED_PATTERN`) and `none` (no disease and no
+    outbreak word): the title is not a disease outbreak and no item is made.
+
+    Note: When the title names more than one disease, the first one in the title is used: a hazard
+    item has one UNDRR-ISC 2025 code.
+    """
+    # NFKD splits an accented letter into the letter and its accent; dropping the accents lets
+    # the ASCII patterns match an accented spelling (eg: "Choléra"). Other characters, such as
+    # the non-breaking hyphen of "Foot‑and‑Mouth", stay and are matched by `\W`.
+    decomposed = unicodedata.normalize("NFKD", title or "")
+    text = "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
+    if re.search(PDC_BIOMEDICAL_EXCLUDED_PATTERN, text):
+        return None, "excluded"
+    first: tuple[int, str, str, str] | None = None
+    for disease, pattern, undrr_code, emdat_key in PDC_BIOMEDICAL_DISEASES:
+        match = re.search(pattern, text)
+        if match and (first is None or match.start() < first[0]):
+            first = (match.start(), disease, undrr_code, emdat_key)
+    if first:
+        _, disease, undrr_code, emdat_key = first
+        return [undrr_code, emdat_key, PDC_GLIDE_EPIDEMIC], disease
+    if re.search(PDC_BIOMEDICAL_GENERAL_PATTERN, text):
+        return list(PDC_BIOMEDICAL_GENERAL_CODES), "general"
+    return None, "none"
+
+
 class PDCHazard(BaseModel):
     type: str
     data: GenericDataSource
@@ -360,6 +455,10 @@ class PDCTransformer(MontyDataTransformer):
                     self.transform_summary.increment_skipped_rows()
                     self.transform_summary.mark_as_complete()
                     return
+                if not self._is_in_scope(pdc_hazard_data):
+                    self.transform_summary.increment_skipped_rows()
+                    self.transform_summary.mark_as_complete()
+                    return
                 self.observation_status, rule = classify_pdc_hazard(
                     pdc_hazard_data.description,
                     start_ms=float(pdc_hazard_data.start_Date) if pdc_hazard_data.start_Date else None,
@@ -413,6 +512,33 @@ class PDCTransformer(MontyDataTransformer):
             self.transform_summary.mark_as_complete()
         else:
             logger.warning("No Hazard items found")
+
+    @staticmethod
+    def _is_in_scope(pdc_hazard_data: HazardEventValidator) -> bool:
+        """Tell if the hazard is in the scope of the catalog.
+
+        A BIOMEDICAL hazard is in scope only when its title is a disease outbreak (see
+        `map_pdc_biomedical_title`). The skipped titles and the titles that get the general code
+        are logged as warnings, so a new disease or a new naming by PDC is visible.
+        """
+        if pdc_hazard_data.type_ID != "BIOMEDICAL":
+            return True
+        codes, found = map_pdc_biomedical_title(pdc_hazard_data.hazard_Name)
+        if codes is None:
+            logger.warning(
+                "PDC BIOMEDICAL hazard %s is not a disease outbreak (title: %r). No item is made.",
+                pdc_hazard_data.hazard_ID,
+                pdc_hazard_data.hazard_Name,
+            )
+            return False
+        if found == "general":
+            logger.warning(
+                "PDC BIOMEDICAL hazard %s names no known disease (title: %r). The general code %s is used.",
+                pdc_hazard_data.hazard_ID,
+                pdc_hazard_data.hazard_Name,
+                codes[0],
+            )
+        return True
 
     def _get_valid_exposure_details(self) -> List[ExposureDetailValidator]:
         """
@@ -518,7 +644,13 @@ class PDCTransformer(MontyDataTransformer):
         monty.hazard_codes = self.hazard_profiles.get_canonical_hazard_codes(item=item)
 
         # Generate keywords for discoverability
-        hazard_keywords = self.hazard_profiles.get_keywords(monty.hazard_codes)
+        # NOTE: The EM-DAT epidemic keys are only in the crosswalk rows of BI0101 (Airborne Diseases),
+        # BI0105 and BI0230, so they would add the label of one of these to any disease (eg: Airborne
+        # Diseases to Cholera). The keywords of a BIOMEDICAL hazard come from its UNDRR-ISC 2025 code.
+        keyword_codes = monty.hazard_codes
+        if pdc_hazard_data.type_ID == "BIOMEDICAL":
+            keyword_codes = [self.hazard_profiles.get_undrr_2025_code(hazard_codes=monty.hazard_codes)]
+        hazard_keywords = self.hazard_profiles.get_keywords(keyword_codes)
         country_keywords = [obj.admin0 for pdc_exposure_data in pdc_exposure_details for obj in pdc_exposure_data.totalByCountry]
         item.properties["keywords"] = unique_in_order(hazard_keywords + country_keywords)
 
@@ -544,6 +676,8 @@ class PDCTransformer(MontyDataTransformer):
         Returns codes in order: [UNDRR-ISC 2025, EM-DAT, GLIDE]
 
         A type in PDC_TYPES_WITHOUT_UNDRR_2025_CODE gives None, and no item is made for it.
+        The codes of a BIOMEDICAL hazard come from its *hazard_name* (see `map_pdc_biomedical_title`):
+        a title that is not a disease outbreak gives None.
 
         EXTREMETEMPERATURE is heat or cold: `classify_pdc_temperature` reads *hazard_name*, then
         *description*, to choose MH0501 (heatwave) or MH0502 (cold wave). It gives
@@ -554,7 +688,7 @@ class PDCTransformer(MontyDataTransformer):
 
         Args:
             hazard: PDC hazard type (e.g., 'EARTHQUAKE', 'FLOOD')
-            hazard_name: PDC hazard name (`hazard_Name`), used for EXTREMETEMPERATURE only
+            hazard_name: PDC hazard name (`hazard_Name`), used for BIOMEDICAL and EXTREMETEMPERATURE
             description: PDC hazard description, used for EXTREMETEMPERATURE only
 
         Returns:
@@ -563,7 +697,6 @@ class PDCTransformer(MontyDataTransformer):
         # Natural Hazards
         natural_hazards = {
             "AVALANCHE": ["MH0801", "nat-hyd-mmw-ava", "AV"],
-            "BIOMEDICAL": ["BI0101", "nat-bio-epi-dis", "EP"],
             "DROUGHT": ["MH0401", "nat-cli-dro-dro", "DR"],
             "EARTHQUAKE": ["GH0101", "nat-geo-ear-gro", "EQ"],
             "FLOOD": ["MH0600", "nat-hyd-flo-flo", "FL"],
@@ -603,6 +736,9 @@ class PDCTransformer(MontyDataTransformer):
         if hazard in PDC_TYPES_WITHOUT_UNDRR_2025_CODE:
             logger.warning(f"PDC hazard type '{hazard}' has no UNDRR-ISC 2025 code. No item is made.")
             return None
+
+        if hazard == "BIOMEDICAL":
+            return map_pdc_biomedical_title(hazard_name)[0]
 
         if hazard not in hazard_mapping:
             logger.warning(f"PDC hazard type '{hazard}' not found in UNDRR-ISC 2025 mapping.")
