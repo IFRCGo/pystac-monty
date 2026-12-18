@@ -12,6 +12,7 @@ import pytz
 from markdownify import markdownify as md
 from pydantic import BaseModel, ValidationError
 from pystac import Asset, Item
+from pystac.utils import datetime_to_str
 from shapely.geometry import Point, mapping
 
 from pystac_monty.extension import (
@@ -71,6 +72,15 @@ PDC_IMPACT_FIELD_LABELS = {
 # IFRCGo/monty-stac-extension#257) that only EVENT is a real hazard. A record of another
 # category gives no item, and it is counted as skipped.
 PDC_EVENT_CATEGORY = "EVENT"
+
+# NOTE: PDC has no observed end of a hazard. `end_Date` can be a real end, an estimate of the
+# source, or a placeholder that PDC moves at each update, and no field says which one it is.
+# In STAC, `end_datetime` is the end of the hazard, so `end_Date` does not go there. When
+# `autoexpire` is `Y`, `end_Date` is the time when the record expires in the PDC system: this is
+# the `expires` field of the timestamps extension. When `autoexpire` is `N`, a person closes the
+# record and `end_Date` is a far-future placeholder (about the year 2200), so it is not written.
+TIMESTAMPS_EXTENSION = "https://stac-extensions.github.io/timestamps/v1.1.0/schema.json"
+PDC_AUTOEXPIRE_YES = "Y"
 
 # --- Alert level ---------------------------------------------------------------------------
 # PDC has no number for the severity of a hazard. `severity_ID` is an ordered list of four alert
@@ -473,10 +483,11 @@ class PDCTransformer(MontyDataTransformer):
             properties={
                 "title": pdc_hazard_data.hazard_Name,
                 "description": description,
-                "start_datetime": startdate.isoformat(),
-                "end_datetime": enddate.isoformat(),
             },
         )
+        if enddate and (pdc_hazard_data.autoexpire or "").strip().upper() == PDC_AUTOEXPIRE_YES:
+            item.properties["expires"] = datetime_to_str(enddate)
+            item.stac_extensions.append(TIMESTAMPS_EXTENSION)
 
         item.set_collection(self.get_event_collection())
         item.properties["roles"] = ["source", "event"]

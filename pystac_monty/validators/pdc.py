@@ -69,6 +69,7 @@ class ExposureDetailValidator(BaseModelWithExtra):
 # Example Usage:
 # validated_data = TotalByAdmin(**your_json_data)
 class HazardEventValidator(BaseModelWithExtra):
+    autoexpire: str | None = None
     category_ID: str
     create_Date: str
     end_Date: str

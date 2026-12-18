@@ -18,6 +18,7 @@ from pystac_monty.sources.pdc import (
     PDC_TYPES_WITHOUT_UNDRR_2025_CODE,
     PDC_UNKNOWN,
     PDC_WARNING,
+    TIMESTAMPS_EXTENSION,
     PDCDataSource,
     PDCTransformer,
     classify_pdc_hazard,
@@ -507,8 +508,7 @@ def test_transformer_impact_datetime_is_exposure_snapshot_timestamp(tmp_path):
     for impact_item in impact_items:
         ts = next(ts for ts in snapshots if f"-{PDCTransformer.get_exposure_timestamp_ms(ts)}-1-" in impact_item.id)
         assert impact_item.datetime == snapshots[ts]
-        assert impact_item.properties["start_datetime"] == event_item.properties["start_datetime"]
-        assert impact_item.properties["end_datetime"] == event_item.properties["end_datetime"]
+        assert impact_item.properties["expires"] == event_item.properties["expires"]
     assert event_item.datetime != snapshots[1777638048660.0]
 
 
@@ -914,8 +914,44 @@ def test_the_dates_do_not_depend_on_the_time_zone_of_the_machine(monkeypatch, tz
 
     event_item = items[0]
     assert event_item.datetime == datetime(2025, 6, 27, 13, 32, 0, tzinfo=timezone.utc)
-    assert event_item.properties["start_datetime"] == "2025-06-27T13:32:00+00:00"
-    assert event_item.properties["end_datetime"] == "2025-07-18T12:40:55.468000+00:00"
+    assert event_item.properties["expires"] == "2025-07-18T12:40:55.468000Z"
+
+
+def test_end_date_is_the_expiry_of_the_record_not_the_end_of_the_hazard():
+    """PDC has no observed end. `end_Date` goes to `expires` (timestamps extension), not to `end_datetime`."""
+    transformer = _transformer(volcano_scenario)
+    hazard_data = transformer._get_hazard_data()
+    assert hazard_data["autoexpire"] == "Y"
+
+    items = transformer.make_items()
+    assert items
+    for item in items:
+        assert "start_datetime" not in item.properties
+        assert "end_datetime" not in item.properties
+        assert item.properties["expires"] == "2025-07-18T12:40:55.468000Z"
+        assert TIMESTAMPS_EXTENSION in item.stac_extensions
+        assert item.stac_extensions.count(TIMESTAMPS_EXTENSION) == 1
+    event_item = items[0]
+    assert event_item.datetime == datetime.fromtimestamp(int(hazard_data["start_Date"]) / 1000, tz=timezone.utc)
+
+
+@pytest.mark.parametrize("autoexpire", ["N", "n", None, ""])
+def test_no_expiry_when_a_person_closes_the_record(autoexpire):
+    """With `autoexpire` N, `end_Date` is a placeholder (about the year 2200). No fixture has N, so the test changes one."""
+    transformer = _transformer(volcano_scenario)
+    year_2200 = str(int(datetime(2200, 1, 1, tzinfo=timezone.utc).timestamp() * 1000))
+    hazard_data = {**transformer._get_hazard_data(), "autoexpire": autoexpire, "end_Date": year_2200}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items
+    for item in items:
+        assert "expires" not in item.properties
+        assert "end_datetime" not in item.properties
+        assert "start_datetime" not in item.properties
+        assert TIMESTAMPS_EXTENSION not in item.stac_extensions
+        assert item.datetime is not None
 
 
 @pytest.mark.parametrize(
