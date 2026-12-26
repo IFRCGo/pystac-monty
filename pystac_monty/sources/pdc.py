@@ -113,6 +113,7 @@ PDC_OBSERVED_ISSUERS = ("national bushfire extents",)
 
 PDC_OBSERVED_PATTERNS = (
     r"\bhas occurred\b",  # An earthquake ... has occurred ... as reported by ...
+    r"\bhas been observed\b",  # Significant wildfire activity has been observed in ...
     r"\bhas been detected\b",  # A Potential Large and/or Intense Wildfire has been detected
     r"\breports? \w+ activity\b",  # NIFC reports Wildfire activity
     r"\b(has|have) been reported\b",  # Volcanic activity has been reported; Flooding has been reported
