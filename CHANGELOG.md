@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/IFRCGo/pystac-monty/compare/v0.5.0...v0.5.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **pdc:** accept records that end before they start ([2306137](https://github.com/IFRCGo/pystac-monty/commit/2306137cad5c6b35787366ab94c3e52894a45e7e))
+* **pdc:** read "has been observed" as an observed hazard ([0d32c44](https://github.com/IFRCGo/pystac-monty/commit/0d32c44f92284042de97e95eb5d9c5e6288cf911))
+
 ## [0.5.0](https://github.com/IFRCGo/pystac-monty/compare/v0.4.0...v0.5.0) (2026-12-18)
 
 
