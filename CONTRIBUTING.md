@@ -34,6 +34,8 @@ An output change is a change to an item id, a field value, a hazard, impact or r
 
 The order in step 4 is necessary. monty-stac-extension uses squash merges, so the commits of a PR branch are not on `main` after the merge. A submodule that points at a branch commit breaks when the branch is deleted.
 
+Each time you move the submodule, also run `python scripts/sync_collections.py` and commit the result. The transformers read the collection JSON from a copy in the package (`pystac_monty/collections/`), so that an installed wheel needs no network access. `tests/test_packaged_collections.py` fails if the copy is not the same as the submodule.
+
 ### Regenerate the examples
 
 `tests/test_extension_examples.py` runs the checker of monty-stac-extension (`scripts/check_example_drift.py`) for each source that has a `regenerate:` recipe in its `.github/etl-watch.yml`. The `extension-examples` job runs it in CI. If it fails because your change is intended, regenerate the examples in a monty-stac-extension checkout, with your branch of pystac-monty installed:

@@ -1,0 +1,126 @@
+{
+  "type": "Collection",
+  "id": "charter-response",
+  "stac_version": "1.1.0",
+  "description": "International Charter Value-Added Products (map products) and calibrated satellite acquisition datasets (eo-dat), mapped to Monty Response items.",
+  "links": [
+    {
+      "rel": "item",
+      "href": "./charter-response-1000-1144-1.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1019-1166-19.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1019-1166-22.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1166-ds_phr1a_202603021304008_fr1_px_w044s22_0907_00777.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1166-lc08_l1gt_098169_20260226_20260226_02_rt.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1166-s2b_msil2a_20251228t130249_n0511_r095_t23kqs_20251228t162706.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "item",
+      "href": "./charter-response-1166-tsx1_sar__eec_re___sl_s_sra_20260228t082140_20260228t082141.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://ifrcgo.org/monty-stac-extension/examples/charter-response/charter-response.json",
+      "type": "application/json"
+    }
+  ],
+  "stac_extensions": [
+    "https://ifrcgo.org/monty-stac-extension/v1.3.0/schema.json"
+  ],
+  "roles": [
+    "response",
+    "source"
+  ],
+  "keywords": [
+    "AFG",
+    "Earthquake",
+    "Geological",
+    "Seismic",
+    "ValueAddedProduct"
+  ],
+  "title": "Charter Source Response",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -43.366,
+          -22.72319,
+          67.799,
+          36.727
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2025-11-11T08:00:29Z",
+          "2026-03-11T19:22:48Z"
+        ]
+      ]
+    }
+  },
+  "license": "proprietary",
+  "providers": [
+    {
+      "name": "International Charter Space and Major Disasters",
+      "description": "The Charter is an international collaboration through which satellite data is made available for disaster management purposes.",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://disasterscharter.org/"
+    }
+  ],
+  "summaries": {
+    "roles": [
+      "response",
+      "source"
+    ],
+    "monty:country_codes": [
+      "AFG",
+      "BRA"
+    ],
+    "monty:hazard_codes": [
+      "EQ",
+      "FL",
+      "GH0101",
+      "GH0300",
+      "LS",
+      "MH0600",
+      "nat-geo-ear-gro",
+      "nat-geo-mmd-lan",
+      "nat-hyd-flo-flo"
+    ],
+    "keywords": [
+      "AFG",
+      "Earthquake",
+      "Geological",
+      "Seismic",
+      "ValueAddedProduct"
+    ],
+    "datetime": {
+      "minimum": "2025-11-11T08:00:29Z",
+      "maximum": "2026-03-11T19:22:48Z"
+    }
+  }
+}

@@ -1,0 +1,217 @@
+{
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+    "https://ifrcgo.org/monty-stac-extension/v1.3.0/schema.json"
+  ],
+  "type": "Collection",
+  "id": "ibtracs-hazards",
+  "title": "IBTrACS Hazards",
+  "description": "A collection of tropical cyclone hazards from the International Best Track Archive for Climate Stewardship (IBTrACS)",
+  "license": "PDM",
+  "keywords": [
+    "ibtracs",
+    "tropical cyclone hazard",
+    "hurricane intensity",
+    "typhoon strength",
+    "cyclonic storm severity",
+    "wind speed",
+    "storm pressure",
+    "saffir-simpson scale",
+    "cyclone category",
+    "storm radius",
+    "maximum sustained winds",
+    "minimum central pressure",
+    "storm surge potential",
+    "coastal flooding",
+    "meteorological hazard",
+    "global"
+  ],
+  "roles": [
+    "hazard"
+  ],
+  "providers": [
+    {
+      "name": "NOAA",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://www.ncei.noaa.gov/products/international-best-track-archive",
+      "email": "IBTrACS.Team@noaa.gov"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180,
+          -70,
+          180,
+          70
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "1841-01-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "summaries": {
+    "datetime": {
+      "minimum": "1841-01-01T00:00:00Z",
+      "maximum": "2025-01-01T00:00:00Z"
+    },
+    "roles": [
+      "hazard"
+    ],
+    "monty:country_codes": [
+      "ABW",
+      "AIA",
+      "ATG",
+      "AUS",
+      "BDI",
+      "BGD",
+      "BHS",
+      "BLZ",
+      "BMU",
+      "BRB",
+      "CAN",
+      "CHN",
+      "COK",
+      "CPV",
+      "CRI",
+      "CUB",
+      "CYM",
+      "DMA",
+      "DOM",
+      "FJI",
+      "FSM",
+      "GBR",
+      "GLP",
+      "GRD",
+      "GUM",
+      "HKG",
+      "HND",
+      "HTI",
+      "IDN",
+      "IND",
+      "IRN",
+      "JAM",
+      "JPN",
+      "KHM",
+      "KIR",
+      "KNA",
+      "KOR",
+      "LCA",
+      "LKA",
+      "MAC",
+      "MDG",
+      "MEX",
+      "MHL",
+      "MMR",
+      "MNG",
+      "MOZ",
+      "MTQ",
+      "MUS",
+      "MYS",
+      "NCL",
+      "NFK",
+      "NIC",
+      "NZL",
+      "OMN",
+      "PAK",
+      "PAN",
+      "PCN",
+      "PHL",
+      "PLW",
+      "PNG",
+      "PRI",
+      "PRK",
+      "PYF",
+      "QAT",
+      "REU",
+      "SAU",
+      "SDN",
+      "SGP",
+      "SLB",
+      "SOM",
+      "TCA",
+      "THA",
+      "TLS",
+      "TON",
+      "TTO",
+      "TUV",
+      "TWN",
+      "TZA",
+      "USA",
+      "VCT",
+      "VEN",
+      "VGB",
+      "VIR",
+      "VNM",
+      "VUT",
+      "WSM",
+      "YEM",
+      "ZAF"
+    ],
+    "monty:hazard_codes": [
+      "TC",
+      "nat-met-sto-tro",
+      "MH0309"
+    ],
+    "monty:hazard_detail": {
+      "clusters": [
+        "nat-met-sto-tro"
+      ],
+      "severity_value": {
+        "minimum": 15,
+        "maximum": 185
+      },
+      "severity_unit": [
+        "knots"
+      ],
+      "pressure": {
+        "minimum": 870,
+        "maximum": 1020
+      },
+      "pressure_unit": [
+        "mb"
+      ]
+    }
+  },
+  "assets": {
+    "thumbnail": {
+      "href": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/NOAA_logo.svg/1024px-NOAA_logo.svg.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "NOAA Logo"
+    }
+  },
+  "links": [
+    {
+      "href": "ibtracs-hazards.json",
+      "rel": "self"
+    },
+    {
+      "href": "2024178N09335-hazard-20240626T000000Z.json",
+      "rel": "item"
+    },
+    {
+      "href": "2024178N09335-hazard-20240629T000000Z.json",
+      "rel": "item"
+    },
+    {
+      "href": "2024178N09335-hazard-20240702T000000Z.json",
+      "rel": "item"
+    },
+    {
+      "href": "2024178N09335-hazard-20240708T000000Z.json",
+      "rel": "item"
+    }
+  ]
+}

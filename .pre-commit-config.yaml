@@ -15,8 +15,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # NOTE: pystac_monty/collections/ is a byte copy of the submodule (scripts/sync_collections.py).
+      # A hook must not change it, or the copy is not the same as its source.
       - id: trailing-whitespace
+        exclude: ^pystac_monty/collections/
       - id: end-of-file-fixer
+        exclude: ^pystac_monty/collections/
       - id: check-json
       - id: check-toml
       - id: check-xml
