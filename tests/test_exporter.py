@@ -12,6 +12,7 @@ from pystac import Item
 from pystac.provider import Provider, ProviderRole
 
 from pystac_monty.exporter import (
+    MONTY_SOURCE_DATETIME_PROPERTY,
     MONTY_STAC_EXAMPLES_BASE_URL,
     BatchExportConfig,
     MontyCollectionSpec,
@@ -232,6 +233,26 @@ def test_extent_for_non_finite_bbox_uses_world_extent() -> None:
     item.bbox = [float("nan"), 0.0, 1.0, 1.0]
     extent = extent_for_monty_static_collection([item])
     assert extent.spatial.bboxes == [[-180.0, -90.0, 180.0, 90.0]]
+
+
+@pytest.mark.parametrize(
+    "earlier,later",
+    [
+        ("2021-01-01T00:00:00Z", "2021-01-01T00:00:00.500Z"),
+        ("2021-01-01T01:00:00+02:00", "2021-01-01T00:00:00Z"),
+        ("2021-01-01T00:00:00", "2021-01-01T00:00:01Z"),
+    ],
+)
+def test_summaries_datetime_orders_instants(earlier: str, later: str) -> None:
+    items = [_source_item("event-1", "event"), _source_item("event-2", "event")]
+    items[0].properties[MONTY_SOURCE_DATETIME_PROPERTY] = later
+    items[1].properties[MONTY_SOURCE_DATETIME_PROPERTY] = earlier
+
+    summary = summaries_for_monty_static_collection(items, "event").get_range("datetime")
+
+    assert summary is not None
+    assert summary.minimum == earlier
+    assert summary.maximum == later
 
 
 def test_summaries_datetime_from_item_properties() -> None:

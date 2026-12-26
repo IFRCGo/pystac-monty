@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional, Sequence, cast
 
@@ -94,7 +94,12 @@ def summaries_for_monty_static_collection(
             value = item.properties["datetime"]
             datetimes.append(value if isinstance(value, str) else datetime_to_str(value))
     if datetimes:
-        summaries.add("datetime", RangeSummary(min(datetimes), max(datetimes)))
+
+        def instant(value: str) -> datetime:
+            dt = datetime.fromisoformat(value)
+            return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+        summaries.add("datetime", RangeSummary(min(datetimes, key=instant), max(datetimes, key=instant)))
     return summaries
 
 
