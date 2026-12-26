@@ -764,6 +764,7 @@ def _transformer(scenario_data: dict) -> PDCTransformer:
             PDC_OBSERVED,
         ),
         ("A Potential Large and/or Intense Wildfire has been detected for November 24 through November 26 for X.", PDC_OBSERVED),
+        ("Significant wildfire activity has been observed in X.", PDC_OBSERVED),
         ("National Interagency Fire Center (NIFC) reports Wildfire activity for November 24 through November 26.", PDC_OBSERVED),
         ("Volcanic activity has been reported for Popocatepetl in Mexico, by the Volcanic Ash Advisory Centre.", PDC_OBSERVED),
         ("Flooding and severe storm impacts have been reported in X Province by the Red Cross.", PDC_OBSERVED),
