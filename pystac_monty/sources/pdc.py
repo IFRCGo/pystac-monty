@@ -486,7 +486,13 @@ class PDCTransformer(MontyDataTransformer):
                 "description": description,
             },
         )
-        if enddate and (pdc_hazard_data.autoexpire or "").strip().upper() == PDC_AUTOEXPIRE_YES:
+        # NOTE: Some PDC records end before they start; the end is only the expiry, so it is left out
+        if (
+            startdate
+            and enddate
+            and enddate >= startdate
+            and (pdc_hazard_data.autoexpire or "").strip().upper() == PDC_AUTOEXPIRE_YES
+        ):
             item.properties["expires"] = datetime_to_str(enddate)
             item.stac_extensions.append(TIMESTAMPS_EXTENSION)
 

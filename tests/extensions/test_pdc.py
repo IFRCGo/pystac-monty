@@ -955,6 +955,20 @@ def test_no_expiry_when_a_person_closes_the_record(autoexpire):
         assert item.datetime is not None
 
 
+def test_no_expiry_when_the_end_is_before_the_start():
+    transformer = _transformer(volcano_scenario)
+    hazard_data = transformer._get_hazard_data()
+    hazard_data = {**hazard_data, "end_Date": str(int(hazard_data["start_Date"]) - 1)}
+
+    with patch.object(transformer, "_get_hazard_data", return_value=hazard_data):
+        items = transformer.make_items()
+
+    assert items
+    assert transformer.transform_summary.failed_rows == 0
+    for item in items:
+        assert "expires" not in item.properties
+
+
 @pytest.mark.parametrize(
     "hazard_name, description, expected",
     [
